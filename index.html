@@ -624,6 +624,7 @@ body.mod-aus-sterne .tabs [data-view="sterne"],body.mod-aus-familie .tabs [data-
 .vsbar{position:sticky;top:0;z-index:60;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;background:#f0b429;color:#2b1d00;font-weight:700;font-size:.9em}.vsbar button{border:0;border-radius:999px;padding:6px 12px;background:#2b1d00;color:#fff;font:inherit}
 .petemo,.petbig>span{position:relative;display:inline-block}.petbadge{position:absolute;right:-.25em;bottom:-.1em;font-size:.45em;font-style:normal;line-height:1}
 .kgrp{border:1px solid var(--line);border-radius:14px;padding:8px 8px 4px;margin:8px 0}.kgrpk{display:flex;align-items:center;gap:8px;padding:2px 4px 6px}.kgrpk .kgi{font-size:22px}.kgrpk .meta{margin-left:auto}.kz2.blau{background:color-mix(in srgb,var(--accent) 20%,transparent);color:inherit}.kfertig{margin-top:8px}
+.chipfrei{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 10px;margin:4px 4px 0 0;font-size:.85em}.chipfrei button{border:0;background:transparent;color:inherit}
 .nachhol{border:1px solid #f0b42966;background:color-mix(in srgb,#f0b429 8%,transparent);border-radius:14px;padding:10px 12px;margin:10px 0}
 .tage{border:1px solid var(--line);border-radius:14px;padding:4px 12px 10px;margin:10px 0}.tage>summary{cursor:pointer;font-weight:700;padding:8px 0}.tagzeile{border-top:1px solid var(--line);padding:7px 0}.tagkopf{display:flex;justify-content:space-between}.tagdet{display:grid;gap:2px;font-size:.92em;margin-top:2px}.leerhin{opacity:.6}.plus{color:#3fb950;font-weight:700}.minus2{color:#e5484d;font-weight:700}
 .umfan{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.umfwer{display:grid;gap:6px}.umfp{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.95em}.umfp button{flex:0 0 auto}
@@ -1505,6 +1506,9 @@ function showWidgetImage(){
 
 /* ---------- Aufgaben & Belohnungssterne ---------- */
 const WIED={einmalig:"Einmalig",taeglich:"Jeden Tag",woechentlich:"Jede Woche"};
+const WTK=["So","Mo","Di","Mi","Do","Fr","Sa"];
+/* Aufgabe an diesem Tag nicht nötig: feste Wochentage (t.frei) oder einzelne Daten (t.freiDaten) */
+const taskFrei=(t,d)=>{const wd=new Date(d+"T12:00").getDay();return (Array.isArray(t.frei)&&t.frei.includes(wd))||(Array.isArray(t.freiDaten)&&t.freiDaten.includes(d))};
 function logFor(t){
   const ls=taskLogs.filter(l=>l.aufgabe===t.id&&!l.abgelehnt);
   if(t.wiederholung==="taeglich")return ls.find(l=>l.datum===today);
@@ -1598,7 +1602,7 @@ function renderStars(){
   const P=persons();
   const cards=P.map(([k,n])=>`<div class="starcard${popPerson===k?" pop":""}">${av(k,"av big-av")}<span class="nm p-${k}" style="background:none">${esc(n)}</span><span class="big">⭐ ${sF(starBalance(k))}</span><button class="lvlchip" data-abzshow="${k}">${levelVon(k).ic} ${levelVon(k).n}</button><span class="wk">${sternPause(k)?"🏠 heute bei Papa · Pause":`diese Woche +${starWeek(k)}`}</span>${KID||READONLY?"":`<button class="stfix" data-fix="${k}" aria-label="Sterne von ${esc(n)} korrigieren">✏️ ändern</button>`}</div>`).join("");
   popPerson="";
-  const vis=tasks.filter(t=>{const l=logFor(t);return !(t.wiederholung==="einmalig"&&l&&l.datum<today)});
+  const vis=tasks.filter(t=>{const l=logFor(t);if(taskFrei(t,today)&&!l&&(KID||t.wiederholung==="taeglich"))return !!(!KID&&false);return !(t.wiederholung==="einmalig"&&l&&l.datum<today)});
   vis.sort((a,b)=>(!!logFor(a))-(!!logFor(b))||String(a.person).localeCompare(b.person));
   const row=t=>{const l=logFor(t);return `<div class="task${l?" done":""}${sternPause(t.person)?" paused":""}"><button class="chk" data-done="${esc(t.id)}" aria-label="${l?"Als nicht erledigt markieren":"Erledigt"}: ${esc(t.titel)}">${l?(l.offen?"⏳":"✓"):""}</button>
     <button class="tt" data-task="${esc(t.id)}">${esc(t.titel)}<br><span class="meta">${KID?"":`<span class="p-${t.person}" style="background:none;font-weight:700">${esc(PNAME[t.person]||"")}</span> · `}${WIED[t.wiederholung]||"Einmalig"}${t.foto?" · 📸 mit Foto":""}${KID&&(hilfe(KID,"lesen")||hilfe(KID,"fokus"))?` · ${hilfe(KID,"fokus")?"👆 antippen":"🔊 antippen"}`:""}${l&&l.offen?" · wartet auf Bestätigung":""}${!l&&abgelehntVon(t)?`</span><br><span class="meta" style="color:#ff9f6b;font-weight:700">🔁 Nochmal: ${esc(abgelehntVon(t).hinweis||"")}`:""}</span></button>
@@ -1626,7 +1630,8 @@ function renderStars(){
   const sp=spielAbzugCfg()[KID]?PFLICHT_SPIELE:[];
   const spRow=x=>{const ok=spielGemacht(KID,today,x);return `<div class="task kt${ok?" done":""}"><button class="chk" data-spielstart="${x}" aria-label="${SPIELE[x].n} starten">${ok?"✓":"▶"}</button><button class="tt" data-spielstart="${x}">${esc(SPIELE[x].n)}<br><span class="meta">${ok?"Heute geschafft":"10 Aufgaben, mindestens 8 richtig · antippen zum Starten"}</span></button></div>`};
   const pfDone=pf.filter(t=>logFor(t)).length+sp.filter(x=>spielGemacht(KID,today,x)).length,pfAll=pf.length+sp.length;
-  const pause=sternPause(KID)?(manuellAus(KID,today)?`<div class="pausebox">⏸️ <b>Das Sterne-System macht gerade Pause.</b><br>Du musst nichts abhaken, und es werden keine Sterne abgezogen.</div>`:`<div class="pausebox">🏠 <b>Heute bist du bei Papa.</b><br>Das Sterne-System macht Pause. Morgen geht es weiter!</div>`):"";
+  const fz=(pauseCfg()[KID]||[]).find(z=>Array.isArray(z)&&z[0]<=today&&z[1]&&today<=z[1]);
+  const pause=sternPause(KID)?(manuellAus(KID,today)?(fz?`<div class="pausebox">📅 <b>Heute ist ein freier Tag${fz[2]?": "+esc(fz[2]):""}!</b><br>Du musst heute nichts erledigen. Viel Spaß!</div>`:`<div class="pausebox">⏸️ <b>Das Sterne-System macht gerade Pause.</b><br>Du musst nichts abhaken, und es werden keine Sterne abgezogen.</div>`):`<div class="pausebox">🏠 <b>Heute bist du bei Papa.</b><br>Das Sterne-System macht Pause. Morgen geht es weiter!</div>`):"";
   const mehr=(ic,t,inner,open)=>`<details class="mehrk"${open?" open":""}><summary>${ic} ${t}</summary><div class="mehrin">${inner}</div></details>`;
   document.getElementById("vOther").innerHTML=`
     <div class="kidtop"><div class="kidstern"><span>⭐</span><b>${sF(b)}</b></div>
@@ -1679,7 +1684,7 @@ function renderStars(){
     </section>
     <section data-sv="geld">${kontoHTML()}</section>
     <section data-sv="spiel">${spieleHTML()}</section>
-    <section data-sv="einst">${pauseEinst()+abzugHTML()+bonusHTML()+limitEinst()+elternEinst()+hilfenEinst()}</section>
+    <section data-sv="einst">${pauseEinst()+freiTageHTML()+abzugHTML()+bonusHTML()+limitEinst()+elternEinst()+hilfenEinst()}</section>
     </div>`;
   document.querySelectorAll("[data-svt]").forEach(b=>b.onclick=()=>{const k=b.dataset.svt;lsSet("fk-sv",k);const w=document.querySelector(".svwrap");w.className="svwrap sv-"+k;document.querySelectorAll("[data-svt]").forEach(x=>x.setAttribute("aria-selected",String(x===b)))});
   document.querySelectorAll("[data-kp]").forEach(b=>b.onclick=kidPackSheet);
@@ -1789,12 +1794,27 @@ async function setPause(p,aus){const c=JSON.parse(JSON.stringify(pauseCfg())),l=
 function pauseEinst(){if(KID||READONLY||ROLE!=="schreiben")return"";const P=persons().filter(([k])=>tasks.some(t=>t.person===k)||starBalance(k));if(!P.length)return"";
   return `<h3 class="sec">⏯️ Belohnungssystem ein/aus</h3><p class="hint">Pausiert heißt: keine Aufgaben abhaken, nichts einlösen, kein Abzug fürs Nichtstun. Die gesammelten Sterne bleiben erhalten. Nur Eltern können das umschalten.</p>
   ${P.map(([k,n])=>{const aus=manuellAus(k,today);return `<label class="pick" style="justify-content:space-between"><span><b>${esc(n)}</b><br><small class="hint">${aus?"⏸️ pausiert":"▶️ aktiv"}</small></span><input type="checkbox" data-pause="${k}" ${aus?"":"checked"}></label>`}).join("")}`}
-function wirePause(){document.querySelectorAll("[data-pause]").forEach(c=>c.onchange=async()=>{const p=c.dataset.pause,aus=!c.checked;
+function freiTageHTML(){if(KID||READONLY||ROLE!=="schreiben")return"";const P=persons().filter(([k])=>tasks.some(t=>t.person===k));if(!P.length)return"";
+  const liste=P.flatMap(([k,n])=>(pauseCfg()[k]||[]).map((z,i)=>({k,n,i,z}))).filter(x=>x.z[1]&&x.z[1]>=today);
+  return `<h3 class="sec">📅 Freie Tage planen</h3><p class="hint">Für Ausflüge, Besuch oder Krankheit: An diesen Tagen muss nichts erledigt werden, und es gibt keinen Abzug.</p>
+  <div class="rw"><select id="ftP">${P.map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join("")}</select>
+  <div class="nameq"><label style="flex:1">von<input type="date" id="ftV" value="${today}" min="${today}"></label><label style="flex:1">bis<input type="date" id="ftB" value="${today}" min="${today}"></label></div>
+  <input id="ftG" maxlength="60" placeholder="Grund, z. B. Zoo-Ausflug"><button class="btn ghost" id="ftAdd">+ Freie Tage eintragen</button></div>
+  ${liste.map(x=>`<div class="tagzeile"><div class="tagkopf"><span><b>${esc(x.n)}</b>: ${fmt(x.z[0])}${x.z[1]!==x.z[0]?" – "+fmt(x.z[1]):""}${x.z[2]?" · "+esc(x.z[2]):""}</span><button data-ftx="${x.k}|${x.i}" aria-label="löschen">✕</button></div></div>`).join("")}`}
+function wireFreiTage(){const a=document.getElementById("ftAdd");if(!a)return;a.onclick=async()=>{const p=document.getElementById("ftP").value,v=document.getElementById("ftV").value,b=document.getElementById("ftB").value||v,g=document.getElementById("ftG").value.trim().slice(0,60);
+    if(!v||b<v){toast("Bitte gültige Daten wählen");return}const c=JSON.parse(JSON.stringify(pauseCfg()));c[p]=[...(c[p]||[]),[v,b,g]].slice(-30);
+    try{await store.conf({pause:c});FAMCONF.pause=c;toast(`📅 Frei für ${PNAME[p]}: ${fmt(v)}${b!==v?" – "+fmt(b):""}`);render()}catch(e){toast("Speichern ging nicht")}};
+  document.querySelectorAll("[data-ftx]").forEach(x=>x.onclick=async()=>{const [p,i]=x.dataset.ftx.split("|");const c=JSON.parse(JSON.stringify(pauseCfg()));(c[p]||[]).splice(+i,1);
+    try{await store.conf({pause:c});FAMCONF.pause=c;toast("Gelöscht");render()}catch(e){toast("Speichern ging nicht")}})}
+function wirePause(){wireFreiTage();document.querySelectorAll("[data-pause]").forEach(c=>c.onchange=async()=>{const p=c.dataset.pause,aus=!c.checked;
   if(!await askConfirm(aus?`Belohnungssystem für ${PNAME[p]} pausieren?`:`Belohnungssystem für ${PNAME[p]} wieder einschalten?`,aus?"Pausieren":"Einschalten")){c.checked=!c.checked;return}
   setPause(p,aus)})}
 /* ---------- Abzug für Tage ohne Aufgabe ---------- */
 const abzugCfg=()=>{const a=FAMCONF&&FAMCONF.abzug;return a&&typeof a==="object"?a:{}};
-const SPIEL_ABZUG=2,MAX_ABZUG_TAG=2,NACHHOL_TAGE=5;
+const SPIEL_ABZUG=2,MAX_ABZUG_TAG=2,NACHHOL_TAGE=5,PFLICHT_ABZUG=1;
+const pflichtAbzugCfg=()=>{const a=FAMCONF&&FAMCONF.pflichtAbzug;return a&&typeof a==="object"?a:{}};
+/* Tägliche Pflicht-Aufgaben, die an Tag d fällig waren und nicht erledigt wurden */
+const pflichtOffen=(p,d)=>tasks.filter(t=>t.person===p&&t.pflicht&&t.wiederholung==="taeglich"&&String(t.erstellt||"")<=d&&!taskFrei(t,d)&&!taskLogs.some(l=>l.aufgabe===t.id&&l.datum===d&&!l.abgelehnt));
 /* Nachholen: Für jeden Abzug-Tag kann das Kind innerhalb von 5 (aktiven) Tagen je 1 Extra-Runde Mathe UND Deutsch schaffen (zusätzlich zur Tagespflicht) – dann gibt es die Sterne dieses Tages zurück. */
 const runden=(p,d,sp)=>taskLogs.filter(l=>l.person===p&&l.datum===d&&l.aufgabe==="spiel-"+sp).length;
 function nachholFrist(p,d){let x=d,n=0;for(let i=0;i<40&&n<NACHHOL_TAGE;i++){x=addDays(x,1);if(!istWeg(p,x)&&!manuellAus(p,x))n++}return x}
@@ -1831,6 +1851,15 @@ function abzugPlan(){
       if(istWeg(p,d)||manuellAus(p,d))continue;
       if(abzugTag(p,d,out)>=MAX_ABZUG_TAG)continue;
       if(bal<=0)continue;bal--;out.push([p,d,"",1]);
+    }}
+  /* 1 ⭐ Abzug für jeden Tag mit nicht erledigter Pflicht-Aufgabe */
+  for(const [p,ab] of Object.entries(pflichtAbzugCfg())){if(!ab||!PNAME[p])continue;
+    let bal=starBalance(p)-out.filter(x=>x[0]===p).reduce((a,x)=>a+(x[3]||1),0);const start=ab>addDays(today,-30)?ab:addDays(today,-30);
+    for(let d=start;d<today;d=addDays(d,1)){
+      if(redeems.some(r=>r.id===`pflichtabzug-${p}-${d}`))continue;
+      if(!pflichtOffen(p,d).length)continue;
+      if(istWeg(p,d)||manuellAus(p,d))continue;
+      const n=Math.min(PFLICHT_ABZUG,bal,MAX_ABZUG_TAG-abzugTag(p,d,out));if(n<=0)continue;bal-=n;out.push([p,d,"pflicht",n]);
     }}
   /* 2 ⭐ Abzug für jeden Tag ohne Lernspiel */
   for(const [p,ab] of Object.entries(spielAbzugCfg())){if(!ab||!PNAME[p])continue;
@@ -1877,9 +1906,12 @@ async function nachholBuchen(){if(nachholBusy||KID||READONLY||ROLE!=="schreiben"
 async function runAbzug(force){
   if(abzugBusy||KID||READONLY||ROLE==="lesen"||!DATA_READY||!store||(store.mode!=="db"&&!force))return;
   if(FAMCONF&&FAMCONF.abzug===undefined&&PREM.gruender&&ROLE==="schreiben"){const j=persons().find(([k,n])=>k==="john"||/^john$/i.test(n));if(j){const cfg={[j[0]]:today};try{await store.conf({abzug:cfg});FAMCONF.abzug=cfg}catch(e){}}}
+  if(FAMCONF&&FAMCONF.pflichtAbzug===undefined&&PREM.gruender&&ROLE==="schreiben"){const j=persons().find(([k,n])=>k==="john"||/^john$/i.test(n));if(j){const cfg={[j[0]]:"2026-11-29"};try{await store.conf({pflichtAbzug:cfg});FAMCONF.pflichtAbzug=cfg}catch(e){}}}
+  if(PREM.gruender&&ROLE==="schreiben"&&!lsGet("fk-tabl-sa")){for(const t of tasks.filter(t=>/tablette/i.test(t.titel||"")&&!(t.frei||[]).length)){const{id,...o}=t;try{await store.set(id,{...o,frei:[6]})}catch(e){}}lsSet("fk-tabl-sa","1")}
   if(FAMCONF&&FAMCONF.spielAbzug===undefined&&PREM.gruender&&ROLE==="schreiben"){const j=persons().find(([k,n])=>k==="john"||/^john$/i.test(n));if(j){const cfg={[j[0]]:"2026-11-23"};try{await store.conf({spielAbzug:cfg});FAMCONF.spielAbzug=cfg}catch(e){}}}
   const plan=abzugPlan();if(!plan.length){await nachholBuchen();return}abzugBusy=true;
-  try{for(const [p,d,art,n] of plan){if(art==="spiel")await store.set(`spielabzug-${p}-${d}`,{typ:"einloesung",person:p,kosten:n,titel:"🎮 Kein Lernspiel gemacht",datum:d,auto:true,grund:"spiel"});
+  try{for(const [p,d,art,n] of plan){if(art==="pflicht"){const fehlt=pflichtOffen(p,d).map(t=>t.titel).slice(0,4).join(", ");await store.set(`pflichtabzug-${p}-${d}`,{typ:"einloesung",person:p,kosten:n,titel:"📌 Pflicht nicht erledigt: "+fehlt,datum:d,auto:true,grund:"pflicht",fehlt});continue}
+    if(art==="spiel")await store.set(`spielabzug-${p}-${d}`,{typ:"einloesung",person:p,kosten:n,titel:"🎮 Kein Lernspiel gemacht",datum:d,auto:true,grund:"spiel"});
     else await store.set(`abzug-${p}-${d}`,{typ:"einloesung",person:p,kosten:1,titel:"😴 Keine Aufgabe gemacht",datum:d,auto:true})}}catch(e){}
   abzugBusy=false;
   await nachholBuchen();
@@ -1897,15 +1929,19 @@ function tageHTML(){if(KID)return"";
   return P.map(([p,n])=>{const tage=[];for(let i=0;i<7;i++)tage.push(addDays(today,-i));
     return `<details class="tage" open><summary>📅 Was hat ${esc(n)} gemacht? <span class="meta">(letzte 7 Tage)</span></summary>${tage.map(d=>tag(p,d)).join("")}</details>`}).join("")}
 function abzugHTML(){
-  if(KID){const ab=abzugCfg()[KID],sa=spielAbzugCfg()[KID];return (ab?`<p class="hint" style="margin:6px 0 0">😴 Achtung: An jedem Tag ohne erledigte Aufgabe gibt es <b>1 ⭐ Abzug</b>.</p>`:"")+(sa?`<p class="hint" style="margin:6px 0 0">🎮 Mach jeden Tag <b>Mathe und Deutsch</b> (mindestens 8 von 10 richtig), sonst gibt es <b>${SPIEL_ABZUG} ⭐ Abzug</b>. Heute: Mathe ${spielGemacht(KID,today,"mathe")?"✅":"⬜"} · Deutsch ${spielGemacht(KID,today,"deutsch")?"✅":"⬜"}</p>`:"")}
+  if(KID){const ab=abzugCfg()[KID],sa=spielAbzugCfg()[KID];return (ab?`<p class="hint" style="margin:6px 0 0">😴 Achtung: An jedem Tag ohne erledigte Aufgabe gibt es <b>1 ⭐ Abzug</b>.</p>`:"")+(pflichtAbzugCfg()[KID]?`<p class="hint" style="margin:6px 0 0">📌 Erledige jeden Tag deine Pflicht-Aufgaben, sonst gibt es <b>1 ⭐ Abzug</b>.</p>`:"")+(sa?`<p class="hint" style="margin:6px 0 0">🎮 Mach jeden Tag <b>Mathe und Deutsch</b> (mindestens 8 von 10 richtig), sonst gibt es <b>${SPIEL_ABZUG} ⭐ Abzug</b>. Heute: Mathe ${spielGemacht(KID,today,"mathe")?"✅":"⬜"} · Deutsch ${spielGemacht(KID,today,"deutsch")?"✅":"⬜"}</p>`:"")}
   if(READONLY)return "";
   const P=persons().filter(([k])=>tasks.some(t=>t.person===k));if(!P.length)return "";
   return `<h3 class="sec">😴 Abzug fürs Nichtstun</h3><p class="hint">Für jeden Tag ohne erledigte Aufgabe (auch kein Lernspiel) wird 1 ⭐ abgezogen, aber nie unter 0. Tage bei Papa zählen nicht.</p>
     <div class="nameq">${P.map(([k,n])=>`<button data-abz="${k}" ${abzugCfg()[k]?'style="outline:2px solid var(--accent)"':""}>${abzugCfg()[k]?"✅":"⬜"} ${esc(n)}</button>`).join("")}</div>
+    <h3 class="sec">📌 Abzug bei offenen Pflicht-Aufgaben</h3><p class="hint">Bleibt an einem Tag eine tägliche Pflicht-Aufgabe offen, wird ${PFLICHT_ABZUG} ⭐ abgezogen (höchstens ${MAX_ABZUG_TAG} ⭐ pro Tag insgesamt). Tage bei Papa, Pausen und als frei markierte Tage zählen nicht.</p>
+    <div class="nameq">${P.map(([k,n])=>`<button data-pabz="${k}" ${pflichtAbzugCfg()[k]?'style="outline:2px solid var(--accent)"':""}>${pflichtAbzugCfg()[k]?"✅":"⬜"} ${esc(n)}</button>`).join("")}</div>
     <h3 class="sec">🎮 Abzug ohne Mathe & Deutsch</h3><p class="hint">An jedem Tag müssen <b>Mathe-Blitz und Deutsch-Detektiv</b> geschafft werden (10 Aufgaben, mindestens 8 richtig). Fehlt eins davon, werden ${SPIEL_ABZUG} ⭐ abgezogen, nie unter 0. Zusammen mit der Regel oben gehen höchstens ${MAX_ABZUG_TAG} ⭐ pro Tag verloren. Tage bei Papa und Pausen zählen nicht.</p>
     <div class="nameq">${P.map(([k,n])=>`<button data-sabz="${k}" ${spielAbzugCfg()[k]?'style="outline:2px solid var(--accent)"':""}>${spielAbzugCfg()[k]?"✅":"⬜"} ${esc(n)}</button>`).join("")}</div>`;
 }
 function wireAbzug(){
+  document.querySelectorAll("[data-pabz]").forEach(b=>b.onclick=async()=>{const p=b.dataset.pabz,cfg={...pflichtAbzugCfg()};cfg[p]=cfg[p]?"":today;
+    try{await store.conf({pflichtAbzug:cfg});FAMCONF.pflichtAbzug=cfg;toast(cfg[p]?`📌 Ab heute: 1 ⭐ Abzug bei offenen Pflichten für ${PNAME[p]}`:`Pflicht-Abzug für ${PNAME[p]} ausgeschaltet`);render()}catch(e){toast("Speichern ging nicht")}});
   document.querySelectorAll("[data-sabz]").forEach(b=>b.onclick=async()=>{const p=b.dataset.sabz,cfg={...spielAbzugCfg()};
     cfg[p]=cfg[p]?"":today;
     try{await store.conf({spielAbzug:cfg});FAMCONF.spielAbzug=cfg;toast(cfg[p]?`🎮 Ab heute: ${SPIEL_ABZUG} ⭐ Abzug pro Tag ohne Lernspiel für ${PNAME[p]}`:`Lernspiel-Abzug für ${PNAME[p]} ausgeschaltet`);render()}catch(e){toast("Speichern ging nicht")}});
@@ -2027,6 +2063,7 @@ function wireBonus(){
 const ELT=()=>String((typeof FAMCONF!=="undefined"&&FAMCONF&&FAMCONF.eltern)||"Mama oder Papa").trim()||"Mama oder Papa";
 const eltTxt=t=>String(t).replace(/Mama oder Papa/g,ELT());
 const KID_NEWS=[
+  {id:"k25",ic:"📌",t:"Pflicht-Aufgaben zählen",x:"Ab jetzt gilt: Wenn eine Pflicht-Aufgabe am Tag offen bleibt, wird 1 Stern abgezogen. Die Tabletten musst du samstags nicht nehmen. An freien Tagen, zum Beispiel bei Ausflügen, musst du nichts machen."},
   {id:"k24",ic:"💶",t:"Echtes Geld beim Geld-Profi",x:"Wenn du beim Geld-Profi alle 10 Aufgaben richtig hast, sammelst du 5 Cent. Am letzten Tag im Monat darfst du entscheiden: sparen oder bar auszahlen lassen. Das ist echtes Geld für dich!"},
   {id:"k23",ic:"📌",t:"Pflicht-Aufgaben",x:"Manche Aufgaben sind jetzt Pflicht-Aufgaben. Die musst du erledigen, auch wenn es dafür keine Sterne gibt. Du erkennst sie am Zeichen Pflicht."},
   {id:"k21",ic:"💪",t:"Sterne zurückholen",x:"Wenn dir Sterne abgezogen wurden, kannst du sie zurückholen: Für jeden verpassten Tag machst du 1× Mathe und 1× Deutsch extra, zusätzlich zu deinen zwei Pflicht-Runden. Du hast dafür 5 Tage Zeit."},
@@ -2685,7 +2722,7 @@ function levelHTML(p){const L=levelVon(p);return `<div class="lvlcard"><span cla
 function showAbz(p){sheet(`🏅 ${esc(PNAME[p]||"")}: Level & Abzeichen`,`${levelHTML(p)}<p class="hint">${abzVon(p).filter(b=>b.ok).length} von ${ABZ.length} Abzeichen geschafft</p>${abzHTML(p)}<button class="btn ghost" id="abX" style="margin-top:10px">Schließen</button>`);document.getElementById("abX").onclick=closeSheet}
 /* ---------- Abzug erklären: John bekommt den Grund angezeigt und vorgelesen ---------- */
 const WTAG=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
-function minusGrund(r){if(r.auto)return `weil du am ${WTAG[new Date(r.datum+"T12:00").getDay()]} ${r.grund==="spiel"?"nicht Mathe und Deutsch geschafft":"keine Aufgabe gemacht"} hast`;
+function minusGrund(r){if(r.auto)return `weil du am ${WTAG[new Date(r.datum+"T12:00").getDay()]} ${r.grund==="spiel"?"nicht Mathe und Deutsch geschafft":r.grund==="pflicht"?`deine Pflicht-Aufgaben nicht erledigt${r.fehlt?" ("+r.fehlt+")":""}`:"keine Aufgabe gemacht"} hast`;
   const g=String(r.titel||"").replace(/^✏️\s*Korrektur:?\s*/,"").trim();return g?`Der Grund: ${g}`:"Es wurde kein Grund eingetragen. Frag "+ELT()+"."}
 const minusIst=r=>r.person===KID&&+r.kosten>0&&(r.auto||/^✏️\s*Korrektur/.test(r.titel||""));
 const ohneEmoji=t=>String(t).replace(/[\p{Extended_Pictographic}️]/gu,"").replace(/\s+/g," ").trim();
@@ -2826,17 +2863,25 @@ function openTaskSheet(t){
     <div class="nameq">${THEMEN.filter(x=>x[0]!=="pflicht").map(([k,ic,nm])=>`<button data-tth="${k}" style="${(d.thema||taskThema(d))===k?"outline:2px solid var(--accent)":""}">${ic} ${nm}</button>`).join("")}</div>
     <span class="lbl-s">Wie oft?</span>
     <div class="seg" style="--n:3">${Object.entries(WIED).map(([k,n])=>`<button class="typ" data-tw="${k}" aria-pressed="${d.wiederholung===k}">${n}</button>`).join("")}</div>
+    ${d.wiederholung==="taeglich"?`<span class="lbl-s">Nicht nötig an diesen Wochentagen</span>
+    <div class="nameq">${[1,2,3,4,5,6,0].map(w=>`<button data-tfrei="${w}" ${(d.frei||[]).includes(w)?'style="outline:2px solid var(--accent)"':""}>${(d.frei||[]).includes(w)?"🚫 ":""}${WTK[w]}</button>`).join("")}</div>
+    <span class="lbl-s">Einzelne freie Tage (z. B. Ausflug)</span>
+    <div class="nameq"><input type="date" id="tFreiD" min="${today}" style="flex:1"><button id="tFreiAdd">+ Tag frei</button></div>
+    ${(d.freiDaten||[]).filter(x=>x>=addDays(today,-7)).map(x=>`<span class="chipfrei">${fmt(x)} <button data-tfreix="${x}" aria-label="entfernen">✕</button></span>`).join("")}`:""}
     <div class="actions"><button class="btn" id="tSave">${t?"Speichern":"Aufgabe anlegen"}</button><button class="btn ghost" id="tCancel">Abbrechen</button></div>
     ${t?`<button class="btn danger" id="tDel">Aufgabe löschen</button><p class="hint">Bereits verdiente Sterne bleiben erhalten.</p>`:""}`);
     const $=id=>document.getElementById(id);const rd=()=>{d.titel=$("tTit").value.trim()};
     document.querySelectorAll("[data-tp]").forEach(b=>b.onclick=()=>{rd();d.person=b.dataset.tp;draw()});
     document.querySelectorAll("[data-ts]").forEach(b=>b.onclick=()=>{rd();const n=+b.dataset.ts;if(n===0&&!d.pflicht&&!t)d.wiederholung="taeglich";d.pflicht=n===0;if(n)d.sterne=n;draw()});
     document.querySelectorAll("[data-tw]").forEach(b=>b.onclick=()=>{rd();d.wiederholung=b.dataset.tw;draw()});
+    document.querySelectorAll("[data-tfrei]").forEach(b=>b.onclick=()=>{rd();const w=+b.dataset.tfrei;d.frei=Array.isArray(d.frei)?d.frei.slice():[];d.frei=d.frei.includes(w)?d.frei.filter(x=>x!==w):[...d.frei,w];draw()});
+    {const fa=document.getElementById("tFreiAdd");if(fa)fa.onclick=()=>{rd();const v=document.getElementById("tFreiD").value;if(!v){toast("Bitte ein Datum wählen");return}d.freiDaten=[...new Set([...(d.freiDaten||[]),v])].sort();draw()}}
+    document.querySelectorAll("[data-tfreix]").forEach(b=>b.onclick=()=>{rd();d.freiDaten=(d.freiDaten||[]).filter(x=>x!==b.dataset.tfreix);draw()});
     document.querySelectorAll("[data-tth]").forEach(b=>b.onclick=()=>{rd();d.thema=b.dataset.tth;draw()});
     $("tFoto").onclick=()=>{rd();d.foto=!d.foto;draw()};
     $("tCancel").onclick=closeSheet;
     $("tSave").onclick=async()=>{rd();if(!d.titel){toast("Bitte eintragen, was zu tun ist");return}if(!store)return;
-      const o={typ:"aufgabe",titel:d.titel.slice(0,120),person:d.person,sterne:d.pflicht?0:(+d.sterne||1),wiederholung:d.wiederholung,erstellt:d.erstellt||today};if(d.pflicht)o.pflicht=true;if(d.thema&&THEMA[d.thema])o.thema=d.thema;if(d.foto)o.foto=true;
+      const o={typ:"aufgabe",titel:d.titel.slice(0,120),person:d.person,sterne:d.pflicht?0:(+d.sterne||1),wiederholung:d.wiederholung,erstellt:d.erstellt||today};if(d.pflicht)o.pflicht=true;if(d.wiederholung==="taeglich"&&(d.frei||[]).length)o.frei=d.frei.slice().sort();if(d.wiederholung==="taeglich"&&(d.freiDaten||[]).length)o.freiDaten=d.freiDaten.filter(x=>x>=addDays(today,-60));if(d.thema&&THEMA[d.thema])o.thema=d.thema;if(d.foto)o.foto=true;
       closeSheet();if(t)await store.set(t.id,o);else await store.add(o);toast(t?"Gespeichert":"Aufgabe angelegt")};
     if($("tDel"))$("tDel").onclick=async()=>{rd();if(!await askConfirm(`Aufgabe „${t.titel}“ wirklich löschen?`))return;closeSheet();await store.del(t.id);toast("Aufgabe gelöscht")};
   };draw();
@@ -2862,7 +2907,7 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="v132";
+const APP_VER="v133";
 const IS_MAIN_SITE=false;
 function supDB(){
   if(FS)return FS;
@@ -4729,6 +4774,11 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-11-29a",d:"2026-11-29",t:"📌 Pflicht-Abzug & freie Tage",items:[
+    "📌 Bleibt eine tägliche Pflicht-Aufgabe offen, gibt es 1 ⭐ Abzug (abschaltbar unter Sterne → Einstellungen). Insgesamt höchstens 2 ⭐ pro Tag",
+    "🚫 Bei täglichen Aufgaben lassen sich Wochentage abwählen, an denen sie nicht nötig sind (z. B. Tabletten samstags), und einzelne freie Tage eintragen",
+    "📅 Unter Sterne → Einstellungen lassen sich freie Tage für Ausflüge oder Aktivitäten planen: kein Muss, kein Abzug",
+    "🏠 Tage beim anderen Elternteil bleiben wie bisher ohne Abzug"]},
   {v:"2026-11-27e",d:"2026-11-27",t:"⭐ „Sterne verdienen“ übersichtlicher",items:["⭐ Beim Kind sind die Sterne-Aufgaben nach Bereichen sortiert (z. B. Mein Zimmer, Schule, Haushalt), mit Sternen pro Bereich. Erledigtes rutscht in „✅ Schon erledigt“"]},
   {v:"2026-11-27d",d:"2026-11-27",t:"🐉 Mehr Drachen-Stufen",items:["🐉 Das Maskottchen hat jetzt 17 Stufen: nach dem Drachen kommen Feuer-, Wasser-, Sturm-, Eis-, Nacht-, Goldener, Kristall- und Regenbogendrache, dann Drachenkönig und Legendärer Drache"]},
   {v:"2026-11-27c",d:"2026-11-27",t:"📊 Umfragen nur für Erwachsene",items:["📊 Kinder mit Sterne-System bekommen keine Umfragen mehr. Umfragen gehen nur noch an Erwachsene"]},
