@@ -627,6 +627,7 @@ body.mod-aus-sterne .tabs [data-view="sterne"],body.mod-aus-familie .tabs [data-
 .chipfrei{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 10px;margin:4px 4px 0 0;font-size:.85em}.chipfrei button{border:0;background:transparent;color:inherit}
 .bedarfw{display:grid;gap:4px}.heutebtn{justify-self:end;border:1px dashed var(--line);background:transparent;color:inherit;border-radius:999px;padding:4px 12px;font:inherit;font-size:.85em;margin-top:-2px}.heutebtn.an{border-style:solid;border-color:#3fb950}
 .seg.sternwahl{display:flex;flex-wrap:wrap;gap:6px}.seg.sternwahl .typ{flex:1 0 22%}.halbst{font-size:.8em;font-weight:700;margin-left:1px;vertical-align:middle}
+.spbild{font-size:64px;text-align:center;line-height:1.1;margin:4px 0}.spwort{font-size:34px;font-weight:800;letter-spacing:.12em;text-align:center;margin:6px 0}.spwort .spl{color:#f0b429}.sptext{display:flex;gap:8px;margin:10px 0}.sptext input{flex:1;font-size:24px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:transparent;color:inherit;text-align:center}.sptext input.kurz{max-width:120px;margin:0 auto}.sptext .kok{padding:0 16px;border-radius:12px}
 .nachhol{border:1px solid #f0b42966;background:color-mix(in srgb,#f0b429 8%,transparent);border-radius:14px;padding:10px 12px;margin:10px 0}
 .tage{border:1px solid var(--line);border-radius:14px;padding:4px 12px 10px;margin:10px 0}.tage>summary{cursor:pointer;font-weight:700;padding:8px 0}.tagzeile{border-top:1px solid var(--line);padding:7px 0}.tagkopf{display:flex;justify-content:space-between}.tagdet{display:grid;gap:2px;font-size:.92em;margin-top:2px}.leerhin{opacity:.6}.plus{color:#3fb950;font-weight:700}.minus2{color:#e5484d;font-weight:700}
 .umfan{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.umfwer{display:grid;gap:6px}.umfp{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.95em}.umfp button{flex:0 0 auto}
@@ -2069,6 +2070,7 @@ function wireBonus(){
 const ELT=()=>String((typeof FAMCONF!=="undefined"&&FAMCONF&&FAMCONF.eltern)||"Mama oder Papa").trim()||"Mama oder Papa";
 const eltTxt=t=>String(t).replace(/Mama oder Papa/g,ELT());
 const KID_NEWS=[
+  {id:"k26",ic:"✍️",t:"Neue Deutsch-Aufgaben",x:"Im Deutsch-Detektiv gibt es jetzt zwei neue Aufgaben: Du hörst ein Wort und schreibst es selbst. Oder ein Buchstabe fehlt und du setzt ihn ein. Mit dem Lautsprecher kannst du das Wort nochmal hören."},
   {id:"k25",ic:"📌",t:"Pflicht-Aufgaben zählen",x:"Ab jetzt gilt: Wenn eine Pflicht-Aufgabe am Tag offen bleibt, wird 1 Stern abgezogen. Die Tabletten musst du samstags nicht nehmen. An freien Tagen, zum Beispiel bei Ausflügen, musst du nichts machen."},
   {id:"k24",ic:"💶",t:"Echtes Geld beim Geld-Profi",x:"Wenn du beim Geld-Profi alle 10 Aufgaben richtig hast, sammelst du 5 Cent. Am letzten Tag im Monat darfst du entscheiden: sparen oder bar auszahlen lassen. Das ist echtes Geld für dich!"},
   {id:"k23",ic:"📌",t:"Pflicht-Aufgaben",x:"Manche Aufgaben sind jetzt Pflicht-Aufgaben. Die musst du erledigen, auch wenn es dafür keine Sterne gibt. Du erkennst sie am Zeichen Pflicht."},
@@ -2589,9 +2591,16 @@ const DE_ZEIT=[["gehen","ging","gehte"],["laufen","lief","laufte"],["spielen","s
 const DE_PERF=[["spielen","gespielt","gespielen"],["malen","gemalt","gemalen"],["lachen","gelacht","gelachen"],["essen","gegessen","geesst"],["schlafen","geschlafen","geschlaft"],["laufen","gelaufen","gelauft"],["trinken","getrunken","getrinkt"],["schreiben","geschrieben","geschreibt"],["sehen","gesehen","gesieht"],["bauen","gebaut","gebauen"]];
 const DE_SATZ=[["Wie heißt du","?"],["Ich gehe heute in die Schule","."],["Pass auf","!"],["Wo wohnst du","?"],["Das ist mein Hund","."],["Hilfe","!"],["Wann kommst du","?"],["Morgen ist Sonntag","."],["Komm sofort her","!"],["Hast du Hunger","?"],["Wir spielen Fußball","."]];
 const DE_ZUS=[["Haus","Tür"],["Fuß","Ball"],["Zahn","Bürste"],["Apfel","Baum"],["Schnee","Mann"],["Sonnen","Blume"],["Kinder","Garten"],["Hand","Schuh"],["Geburts","Tag"],["Spiel","Platz"],["Regen","Schirm"],["Schul","Tasche"]];
+const DE_BILD=[["Hund","🐕"],["Haus","🏠"],["Ball","⚽"],["Baum","🌳"],["Auto","🚗"],["Mond","🌙"],["Fisch","🐟"],["Maus","🐭"],["Buch","📖"],["Uhr","⏰"],["Bus","🚌"],["Eis","🍦"],["Igel","🦔"],["Hose","👖"],["Rose","🌹"],["Nase","👃"],["Sonne","☀️"],["Katze","🐈"],["Apfel","🍎"],["Brot","🍞"],["Zug","🚆"],["Kuchen","🍰"],["Banane","🍌"],["Blume","🌸"],["Stern","⭐"],["Schuh","👟"],["Fuchs","🦊"],["Pferd","🐴"],["Vogel","🐦"],["Tisch","🍽️"],["Schiff","🚢"],["Zahn","🦷"],["Pilz","🍄"],["Hexe","🧙"],["Zebra","🦓"],["Biene","🐝"],["Kerze","🕯️"],["Brille","👓"],["Spiegel","🪞"],["Fahrrad","🚲"]];
+const deWortWahl=v=>{const L=DE_BILD.filter(([w])=>v<=4?w.length<=4:v<=9?w.length<=6:true);return L[rnd(0,L.length-1)]};
 function deutschAufgabe(v){
-  const art=ausPool([[1,"recht"],[2,"wortart"],[3,"artikel"],[5,"mehrzahl"],[6,"gegenteil"],[7,"abc"],[8,"recht2"],[9,"satz"],[11,"recht3"],[12,"zeit"],[13,"zusammen"],[15,"perfekt"]],v);
+  const art=ausPool([[1,"recht"],[2,"luecke"],[2,"wortart"],[3,"artikel"],[4,"schreib"],[5,"mehrzahl"],[6,"gegenteil"],[7,"abc"],[8,"recht2"],[9,"satz"],[11,"recht3"],[12,"zeit"],[13,"zusammen"],[15,"perfekt"]],v);
   const zuf=a=>a[rnd(0,a.length-1)];
+  if(art==="schreib"){const [w,e]=deWortWahl(v);return {q:"Hör gut zu und schreib das Wort:",html:`<div class="spbild">${e}</div>`,a:w,typ:"text",zeit:60,say:`Schreibe das Wort: ${w}.`,hint:/^[A-ZÄÖÜ]/.test(w)?"Nomen schreibt man groß.":""}}
+  if(art==="luecke"){const [w,e]=deWortWahl(v);const gr=v>=9?["sch","ch","ie","ck","tz","ei","au","pf","ss"].filter(x=>w.toLowerCase().includes(x)):[];
+    let i,len;if(gr.length){const g=gr[rnd(0,gr.length-1)];i=w.toLowerCase().indexOf(g);len=g.length}else{const vok=[...w].map((c,k)=>/[aeiouäöü]/i.test(c)&&k>0?k:-1).filter(k=>k>=0);i=vok.length?vok[rnd(0,vok.length-1)]:rnd(1,w.length-1);len=1}
+    const fehlt=w.slice(i,i+len),zeig=w.slice(0,i)+"_".repeat(len)+w.slice(i+len);
+    return {q:len>1?"Welche Buchstaben fehlen?":"Welcher Buchstabe fehlt?",html:`<div class="spbild">${e}</div><div class="spwort">${[...zeig].map(c=>c==="_"?'<span class="spl">_</span>':esc(c)).join("")}</div>`,a:fehlt.toLowerCase(),typ:"text",kurz:true,zeit:60,say:`Welcher Buchstabe fehlt im Wort ${w}?`}}
   if(art==="recht"||art==="recht2"||art==="recht3"){const [r,f]=zuf(art==="recht"?DE_WORT:art==="recht2"?DE_WORT2:DE_WORT3);return {q:"Welches Wort ist richtig geschrieben?",opts:mischen([r,f]),a:r,typ:"wahl"}}
   if(art==="wortart"){const k=Object.keys(DE_ART)[rnd(0,2)],w=zuf(DE_ART[k]);return {q:`Welche Wortart ist „${w}“?`,opts:["Nomen","Verb","Adjektiv"],a:k,typ:"wahl",hint:k==="Nomen"?"Nomen schreibt man groß.":""}}
   if(art==="artikel"){const k=["der","die","das"][rnd(0,2)];return {q:`Welcher Artikel passt zu „${zuf(DE_ARTIKEL[k])}“?`,opts:["der","die","das"],a:k,typ:"wahl"}}
@@ -2616,19 +2625,20 @@ function spielRunde(sp,p){
   if(p&&sternPause(p)){pauseToast(p);return}
   const lese=hilfe(p||KID,"lesen"),fok=hilfe(p||KID,"fokus"),stf=p?spielStufe(p,sp):1,lvl=stufeLvl(stf),N=10,EIN=8,ZWEI=99,G={i:0,ok:0,zeit:sp==="mathe"?60:Math.round((sp==="deutsch"?14:18)*(lese?1.5:1)),eing:"",auf:null,t0:0,tim:null,fertig:false,log:[]};G.zeit0=G.zeit;
   const vorlesen=(sp==="deutsch"||lese)&&TTS_OK,autoV=vorlesen&&(()=>{try{return localStorage.getItem("fk-spiel-tts")!=="0"}catch(e){return true}})();
-  const sagFrage=()=>{const A=G.auf;let q=A.q;if(sp==="mathe")q=q.replace(/·/g," mal ").replace(/:/g," geteilt durch ").replace(/−/g," minus ").replace(/\+/g," plus ").replace(/\?/g," wie viel ").replace(/=/g," ist ");
+  const sagFrage=()=>{const A=G.auf;if(A.say){speak(A.say);return}let q=A.q;if(sp==="mathe")q=q.replace(/·/g," mal ").replace(/:/g," geteilt durch ").replace(/−/g," minus ").replace(/\+/g," plus ").replace(/\?/g," wie viel ").replace(/=/g," ist ");
     if(sp==="deutsch"&&lese&&A.opts&&A.opts.length===2)q+=` Das Wort heißt: ${A.a}.`;speak(q)};
-  const neu=()=>{G.auf=({mathe:matheAufgabe,deutsch:deutschAufgabe,uhr:uhrAufgabe,geld:geldAufgabe})[sp](sp==="mathe"||sp==="deutsch"?stf:lvl);G.eing="";G.t0=Date.now()+(autoV?2500:0);draw();if(autoV)sagFrage();
+  const neu=()=>{G.auf=({mathe:matheAufgabe,deutsch:deutschAufgabe,uhr:uhrAufgabe,geld:geldAufgabe})[sp](sp==="mathe"||sp==="deutsch"?stf:lvl);G.eing="";const vor=autoV||G.auf.typ==="text";G.t0=Date.now()+(vor?2500:0);draw();if(vor)sagFrage();
     clearInterval(G.tim);G.tim=setInterval(()=>{const bar=document.getElementById("spBar");if(!bar){clearInterval(G.tim);return}
-      const rest=Math.min(G.zeit,Math.max(0,G.zeit-(Date.now()-G.t0)/1000));bar.style.width=(rest/G.zeit*100)+"%";bar.style.background=rest<4?"#ff6b6b":rest<8?"#ffd166":"#5fd38d";
+      const Z=G.auf.zeit||G.zeit,rest=Math.min(Z,Math.max(0,Z-(Date.now()-G.t0)/1000));bar.style.width=(rest/Z*100)+"%";bar.style.background=rest<4?"#ff6b6b":rest<8?"#ffd166":"#5fd38d";
       if(rest<=0)antwort(null)},100)};
   const draw=()=>{const A=G.auf;
     sheet(SPIELE[sp].n,`<div class="spiel"><div class="sphead"><span>Aufgabe ${G.i+1} von ${N}</span><span>✅ ${G.ok}</span><span>Kl. ${stufeKlasse(stf)} · Stufe ${stf}</span></div>
       <div class="pbar"><i id="spBar" style="width:100%"></i></div>
       <div class="spq${A.html?" klein":""}">${esc(A.q)}</div>${A.html||""}
-      ${vorlesen?`<div class="sptts"><button id="spSay">🔊 Frage vorlesen</button><label><input type="checkbox" id="spAuto" ${autoV?"checked":""}> automatisch</label></div>`:""}
+      ${vorlesen||(A.say&&TTS_OK)?`<div class="sptts"><button id="spSay">🔊 ${A.say?"Nochmal hören":"Frage vorlesen"}</button><label><input type="checkbox" id="spAuto" ${autoV?"checked":""}> automatisch</label></div>`:""}
       ${A.typ==="zahl"?`<div class="spin" id="spIn">${esc(G.eing)||"&nbsp;"}</div>
         <div class="keypad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join("")}<button data-k="del" aria-label="Löschen">⌫</button><button data-k="0">0</button><button data-k="ok" class="kok" aria-label="Fertig">✓</button></div>`
+      :A.typ==="text"?`<form id="spTF" class="sptext" autocomplete="off"><input id="spT" type="text" ${A.kurz?'maxlength="4" class="kurz"':'maxlength="20"'} autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="${A.kurz?"?":"Wort schreiben"}" aria-label="Antwort"><button type="submit" class="btn">✓ Fertig</button></form>`
       :`<div class="spopts">${A.opts.map(o=>`<button data-o="${esc(o)}">${esc(o)}</button>`).join("")}</div>`}
       <div class="spfb" id="spFb"></div></div>
       <button class="btn ghost" id="spStop">Aufhören</button>`);
@@ -2636,13 +2646,14 @@ function spielRunde(sp,p){
     document.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k==="ok"){if(G.eing)antwort(G.eing);return}
       if(k==="del")G.eing=G.eing.slice(0,-1);else if(G.eing.length<4)G.eing+=k;document.getElementById("spIn").innerHTML=esc(G.eing)||"&nbsp;"});
     document.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{try{speechSynthesis.cancel()}catch(e){}antwort(b.dataset.o)});
+    {const f=document.getElementById("spTF");if(f){const i=document.getElementById("spT");setTimeout(()=>{try{i.focus()}catch(e){}},300);f.onsubmit=e=>{e.preventDefault();const v=i.value.trim();if(!v){toast("Schreib zuerst etwas");return}antwort(v)}}}
     {const sb=document.getElementById("spSay");if(sb)sb.onclick=sagFrage;const ab=document.getElementById("spAuto");if(ab)ab.onchange=()=>{try{localStorage.setItem("fk-spiel-tts",ab.checked?"1":"0")}catch(e){}}}
     document.getElementById("spStop").onclick=()=>{clearInterval(G.tim);closeSheet()};
   };
   let busy=false;
-  const antwort=v=>{if(busy)return;busy=true;clearInterval(G.tim);const A=G.auf,ok=v!==null&&String(v)===A.a;G.log.push({q:A.q,opts:A.opts||null,v,a:A.a,ok});
+  const antwort=v=>{if(busy)return;busy=true;clearInterval(G.tim);const A=G.auf,ok=v!==null&&(A.typ==="text"?String(v).trim().toLowerCase()===String(A.a).toLowerCase():String(v)===A.a),grossFalsch=ok&&A.typ==="text"&&!A.kurz&&String(v).trim()!==A.a;G.log.push({q:A.q,opts:A.opts||null,v,a:A.a,ok});
     if(ok){G.ok++;const t=(Date.now()-G.t0)/1000;if(sp!=="mathe"&&t<G.zeit*.5)G.zeit=Math.max(8,G.zeit-1)}else if(sp!=="mathe")G.zeit=Math.min(Math.max(20,G.zeit0),G.zeit+2);
-    const fb=document.getElementById("spFb");if(fb)fb.innerHTML=ok?`<b style="color:#5fd38d">✓ Richtig!</b>`:`<b style="color:#ff6b6b">${v===null?"⏰ Zeit ist um!":"✗ Leider falsch."}</b> Richtig ist: <b>${esc(A.a)}</b>${A.hint?`<br><span class="hint">${esc(A.hint)}</span>`:""}`;
+    const fb=document.getElementById("spFb");if(fb)fb.innerHTML=ok?`<b style="color:#5fd38d">✓ Richtig!</b>${grossFalsch?`<br><span class="hint">Tipp: So schreibt man es: <b>${esc(A.a)}</b></span>`:""}`:`<b style="color:#ff6b6b">${v===null?"⏰ Zeit ist um!":"✗ Leider falsch."}</b> Richtig ist: <b>${esc(A.a)}</b>${A.hint?`<br><span class="hint">${esc(A.hint)}</span>`:""}`;
     document.querySelectorAll(".spiel button").forEach(b=>b.disabled=true);
     setTimeout(()=>{busy=false;if(!document.getElementById("spFb"))return;G.i++;if(G.i<N)neu();else ende()},ok?700:1800)};
   const ende=()=>{
@@ -2919,7 +2930,7 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="v134";
+const APP_VER="v135";
 const IS_MAIN_SITE=false;
 function supDB(){
   if(FS)return FS;
@@ -4786,6 +4797,10 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-11-29c",d:"2026-11-29",t:"✍️ Wörter selbst schreiben",items:[
+    "✍️ Neu im Deutsch-Detektiv: Wort hören und selbst eintippen (mit Bild), 60 Sekunden Zeit",
+    "🔤 Neu: Fehlenden Buchstaben ergänzen, z. B. H_nd. Ab höheren Stufen fehlen auch sch, ch, ie, ck oder tz",
+    "🔊 Das Wort wird automatisch vorgelesen und lässt sich jederzeit nochmal anhören"]},
   {v:"2026-11-29b",d:"2026-11-29",t:"📅 Aufgaben „Bei Bedarf“",items:[
     "📅 Neue Wiederholung „Bei Bedarf“: z. B. „Wäsche wegräumen“. Die Aufgabe erscheint beim Kind nur an Tagen, die ihr markiert",
     "👆 In der Aufgabenliste reicht ein Tipp auf „📅 Heute dran?“. Im Formular lassen sich auch Morgen oder ein Datum wählen",
