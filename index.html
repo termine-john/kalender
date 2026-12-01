@@ -628,6 +628,7 @@ body.mod-aus-sterne .tabs [data-view="sterne"],body.mod-aus-familie .tabs [data-
 .bedarfw{display:grid;gap:4px}.heutebtn{justify-self:end;border:1px dashed var(--line);background:transparent;color:inherit;border-radius:999px;padding:4px 12px;font:inherit;font-size:.85em;margin-top:-2px}.heutebtn.an{border-style:solid;border-color:#3fb950}
 .seg.sternwahl{display:flex;flex-wrap:wrap;gap:6px}.seg.sternwahl .typ{flex:1 0 22%}.halbst{font-size:.8em;font-weight:700;margin-left:1px;vertical-align:middle}
 .spbild{font-size:64px;text-align:center;line-height:1.1;margin:4px 0}.spwort{font-size:34px;font-weight:800;letter-spacing:.12em;text-align:center;margin:6px 0}.spwort .spl{color:#f0b429}.sptext{display:flex;gap:8px;margin:10px 0}.sptext input{flex:1;font-size:24px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:transparent;color:inherit;text-align:center}.sptext input.kurz{max-width:120px;margin:0 auto}.sptext .kok{padding:0 16px;border-radius:12px}
+.radsum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 10px}.radsum>div{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center;display:grid}.radsum b{font-size:1.3em}.radsum span{font-size:.8em;opacity:.75}
 .nachhol{border:1px solid #f0b42966;background:color-mix(in srgb,#f0b429 8%,transparent);border-radius:14px;padding:10px 12px;margin:10px 0}
 .tage{border:1px solid var(--line);border-radius:14px;padding:4px 12px 10px;margin:10px 0}.tage>summary{cursor:pointer;font-weight:700;padding:8px 0}.tagzeile{border-top:1px solid var(--line);padding:7px 0}.tagkopf{display:flex;justify-content:space-between}.tagdet{display:grid;gap:2px;font-size:.92em;margin-top:2px}.leerhin{opacity:.6}.plus{color:#3fb950;font-weight:700}.minus2{color:#e5484d;font-weight:700}
 .umfan{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.umfwer{display:grid;gap:6px}.umfp{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.95em}.umfp button{flex:0 0 auto}
@@ -1694,6 +1695,7 @@ function renderStars(){
   document.querySelectorAll("[data-svt]").forEach(b=>b.onclick=()=>{const k=b.dataset.svt;lsSet("fk-sv",k);const w=document.querySelector(".svwrap");w.className="svwrap sv-"+k;document.querySelectorAll("[data-svt]").forEach(x=>x.setAttribute("aria-selected",String(x===b)))});
   document.querySelectorAll("[data-kp]").forEach(b=>b.onclick=kidPackSheet);
   document.querySelectorAll("[data-vorschau]").forEach(b=>b.onclick=()=>vorschauStart(b.dataset.vorschau));
+  document.querySelectorAll("[data-radgew]").forEach(b=>b.onclick=()=>radGewinneSheet(b.dataset.radgew));
   document.querySelectorAll("[data-heute]").forEach(b=>b.onclick=async()=>{const t=tasks.find(x=>x.id===b.dataset.heute);if(!t)return;const f=new Set(t.faellig||[]);const an=!f.has(today);an?f.add(today):f.delete(today);
     const{id,...o}=t;o.faellig=[...f].filter(x=>x>=addDays(today,-60)).sort();await store.set(id,o);toast(an?`📅 „${t.titel}“ ist heute dran`:`„${t.titel}“ heute nicht dran`);render()});
   document.querySelectorAll("[data-tadd]").forEach(b=>b.onclick=()=>openTaskSheet(null));
@@ -1926,13 +1928,23 @@ async function runAbzug(force){
   const per={};plan.forEach(([p,d,art,n])=>per[p]=(per[p]||0)+(n||1));
   toast("😴 "+Object.entries(per).map(([p,n])=>`${PNAME[p]}: −${sF(n)} ⭐`).join(", ")+" (Tage ohne Aufgabe oder Lernspiel)");
 }
+function radGewinneSheet(p){const L=taskLogs.filter(l=>l.person===p&&l.aufgabe==="rad"&&!l.abgelehnt).sort((a,b)=>String(b.datum).localeCompare(String(a.datum)));
+  const st=L.filter(l=>+l.sterne>0),sach=L.filter(l=>!+l.sterne),offenSach=sach.filter(l=>!l.erhalten);
+  const name=l=>esc(String(l.titel||"").replace(/^🎡 Glücksrad:\s*/,""));
+  sheet(`🎡 Glücksrad-Gewinne von ${esc(PNAME[p]||"")}`,`<div class="radsum"><div><b>${L.length}</b><span>× gedreht</span></div><div><b>${sF(st.reduce((a,l)=>a+(+l.sterne||0),0))} ⭐</b><span>Sterne gewonnen</span></div><div><b>${sach.length}</b><span>Sachgewinne</span></div></div>
+    ${offenSach.length?`<h3 class="sec">🎁 Noch nicht eingelöst (${offenSach.length})</h3>${offenSach.map(l=>`<div class="tagzeile"><div class="tagkopf"><span><b>${name(l)}</b><br><span class="meta">gewonnen am ${fmt(l.datum)}${l.offen?" · ⏳ noch nicht bestätigt":""}</span></span>${READONLY?"":`<button class="btn ghost" data-rgerh="${esc(l.id)}">✅ Erhalten</button>`}</div></div>`).join("")}`:""}
+    <h3 class="sec">📜 Alle Gewinne</h3>
+    ${L.map(l=>`<div class="tagzeile"><div class="tagkopf"><span>${fmt(l.datum)}: <b>${name(l)}</b></span><span>${+l.sterne?`<span class="plus">+${sF(+l.sterne)} ⭐</span>`:l.erhalten?"🎁 ✅":"🎁"}</span></div>${l.offen?'<div class="meta">⏳ wartet auf Bestätigung</div>':""}</div>`).join("")||'<p class="hint">Noch nie gedreht.</p>'}
+    <div class="actions"><button class="btn ghost" id="rgClose">Schließen</button></div>`);
+  document.getElementById("rgClose").onclick=closeSheet;
+  document.querySelectorAll("[data-rgerh]").forEach(b=>b.onclick=async()=>{const l=taskLogs.find(x=>x.id===b.dataset.rgerh);if(!l)return;const{id,...o}=l;o.erhalten=today;if(o.offen)delete o.offen;await store.set(id,o);toast("✅ Als erhalten markiert");radGewinneSheet(p)})}
 function radWochenHTML(){if(KID)return"";const P=persons().filter(([k])=>tasks.some(t=>t.person===k)||taskLogs.some(l=>l.person===k&&l.aufgabe==="rad"));if(!P.length)return"";
   const w0=mondayOf(today),W=[0,1,2,3,4,5].map(i=>addDays(w0,-7*i));
   return P.map(([p,n])=>{const L=taskLogs.filter(l=>l.person===p&&l.aufgabe==="rad");
     const zeilen=W.map(w=>{const ende=addDays(w,6),x=L.filter(l=>l.datum>=w&&l.datum<=ende);
       return `<div class="tagzeile"><div class="tagkopf"><b>${w===w0?"Diese Woche":fmt(w)+" – "+fmt(ende)}</b><span class="meta">${x.length?"":"nicht gedreht"}</span></div>
         ${x.map(l=>`<div class="meta">${fmt(l.datum)}: <b>${esc(String(l.titel||"").replace(/^🎡 Glücksrad:\s*/,""))}</b> ${+l.sterne?`<span class="plus">+${sF(+l.sterne)} ⭐</span>`:"🎁"} · ${l.abgelehnt?"❌ abgelehnt":l.offen?"⏳ wartet auf Bestätigung":"✅ bestätigt"}</div>`).join("")}</div>`}).join("");
-    return `<details class="tage"><summary>🎡 Glücksrad von ${esc(n)} <span class="meta">(letzte 6 Wochen · ${L.filter(l=>l.datum>=W[5]).length}× gedreht)</span></summary>${zeilen}</details>`}).join("")}
+    return `<button class="btn ghost" data-radgew="${p}" style="width:100%;margin:6px 0">🎁 Glücksrad-Gewinne von ${esc(n)} (${L.filter(l=>!l.abgelehnt).length})</button><details class="tage"><summary>🎡 Glücksrad von ${esc(n)} <span class="meta">(letzte 6 Wochen · ${L.filter(l=>l.datum>=W[5]).length}× gedreht)</span></summary>${zeilen}</details>`}).join("")}
 function tageHTML(){if(KID)return"";
   const P=persons().filter(([k])=>tasks.some(t=>t.person===k));if(!P.length)return"";
   const tag=(p,d)=>{const L=taskLogs.filter(l=>l.person===p&&l.datum===d&&l.aufgabe!=="korrektur"),sp=L.filter(l=>String(l.aufgabe||"").startsWith("spiel-")),ta=L.filter(l=>!String(l.aufgabe||"").startsWith("spiel-")&&l.aufgabe!=="bonus"&&!String(l.id||"").match(/^(perfekt|serie|zins)/));
@@ -2938,7 +2950,7 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="v136";
+const APP_VER="v137";
 const IS_MAIN_SITE=false;
 function supDB(){
   if(FS)return FS;
@@ -4805,6 +4817,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-01b",d:"2026-12-01",t:"🎁 Glücksrad-Gewinne",items:["🎁 Eigene Übersicht aller Glücksrad-Gewinne: wie oft gedreht, gewonnene Sterne, Sachgewinne. Noch nicht eingelöste Sachgewinne lassen sich als „erhalten“ abhaken"]},
   {v:"2026-12-01a",d:"2026-12-01",t:"🎡 Glücksrad-Übersicht",items:["🎡 Unter Sterne → Übersicht gibt es „Glücksrad – letzte 6 Wochen“: pro Woche, ob gedreht wurde, was gewonnen wurde und ob es bestätigt ist"]},
   {v:"2026-11-29c",d:"2026-11-29",t:"✍️ Wörter selbst schreiben",items:[
     "✍️ Neu im Deutsch-Detektiv: Wort hören und selbst eintippen (mit Bild), 60 Sekunden Zeit",
