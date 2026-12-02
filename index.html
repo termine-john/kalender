@@ -629,6 +629,8 @@ body.mod-aus-sterne .tabs [data-view="sterne"],body.mod-aus-familie .tabs [data-
 .seg.sternwahl{display:flex;flex-wrap:wrap;gap:6px}.seg.sternwahl .typ{flex:1 0 22%}.halbst{font-size:.8em;font-weight:700;margin-left:1px;vertical-align:middle}
 .spbild{font-size:64px;text-align:center;line-height:1.1;margin:4px 0}.spwort{font-size:34px;font-weight:800;letter-spacing:.12em;text-align:center;margin:6px 0}.spwort .spl{color:#f0b429}.sptext{display:flex;gap:8px;margin:10px 0}.sptext input{flex:1;font-size:24px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:transparent;color:inherit;text-align:center}.sptext input.kurz{max-width:120px;margin:0 auto}.sptext .kok{padding:0 16px;border-radius:12px}
 .radsum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 10px}.radsum>div{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center;display:grid}.radsum b{font-size:1.3em}.radsum span{font-size:.8em;opacity:.75}
+.verh{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:10px 0;display:grid;gap:6px}.notenwahl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.notenwahl button{display:grid;justify-items:center;gap:1px;border:2px solid var(--line);border-radius:12px;background:transparent;color:inherit;padding:8px 2px;font:inherit}.notenwahl button.an{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 15%,transparent)}.notenwahl .ne{font-size:26px}.notenwahl b{font-size:1.2em}.notenwahl span{font-size:.75em}.notenwahl small{font-size:.75em;opacity:.8}
+.notenmini{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.notenmini button{min-width:36px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;padding:6px 8px;font:inherit}.notenmini button.vor{border:2px dashed var(--accent)}.notenmini button.an{background:var(--accent);color:#fff;border-color:transparent}.notenmini .btn{min-width:0}
 .nachhol{border:1px solid #f0b42966;background:color-mix(in srgb,#f0b429 8%,transparent);border-radius:14px;padding:10px 12px;margin:10px 0}
 .tage{border:1px solid var(--line);border-radius:14px;padding:4px 12px 10px;margin:10px 0}.tage>summary{cursor:pointer;font-weight:700;padding:8px 0}.tagzeile{border-top:1px solid var(--line);padding:7px 0}.tagkopf{display:flex;justify-content:space-between}.tagdet{display:grid;gap:2px;font-size:.92em;margin-top:2px}.leerhin{opacity:.6}.plus{color:#3fb950;font-weight:700}.minus2{color:#e5484d;font-weight:700}
 .umfan{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.umfwer{display:grid;gap:6px}.umfp{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.95em}.umfp button{flex:0 0 auto}
@@ -911,14 +913,14 @@ const MON=["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","D
 const TYPN={termin:"Termin",arbeit:"Arbeit",urlaub:"Urlaub",ferien:"Ferien",geburtstag:"Geburtstag"};
 const CAL_TYPES=["termin","arbeit","urlaub","ferien","geburtstag"];
 const isGanz=t=>t==="urlaub"||t==="ferien";
-let umfragen=[],umfAntw=[],tasks=[],taskLogs=[],rewards=[],redeems=[],backups=[],geldBuch=[],wuensche=[];
+let verhLogs=[],umfragen=[],umfAntw=[],tasks=[],taskLogs=[],rewards=[],redeems=[],backups=[],geldBuch=[],wuensche=[];
 function splitData(all){
   _ALL=all;
   if(KID){const ok=p=>p===KID||(KIDGEM&&p==="gemeinsam");
     all=all.filter(e=>{const t=e.typ;if(t==="sicherung")return false;if(t==="belohnung")return true;if(t==="aufgabe"||t==="erledigt"||t==="einloesung"||t==="geld"||t==="wunsch"||t==="umfrage")return e.person===KID;return ok(e.person)})}
   entries=all.filter(e=>!e.typ||CAL_TYPES.includes(e.typ));
   tasks=all.filter(e=>e.typ==="aufgabe");
-  taskLogs=all.filter(e=>e.typ==="erledigt"&&!e.umfrage);umfragen=all.filter(e=>e.typ==="umfrage");umfAntw=all.filter(e=>e.typ==="erledigt"&&e.umfrage);
+  taskLogs=all.filter(e=>e.typ==="erledigt"&&!e.umfrage&&e.aufgabe!=="verhalten");verhLogs=all.filter(e=>e.typ==="erledigt"&&e.aufgabe==="verhalten");umfragen=all.filter(e=>e.typ==="umfrage");umfAntw=all.filter(e=>e.typ==="erledigt"&&e.umfrage);
   rewards=all.filter(e=>e.typ==="belohnung");
   redeems=all.filter(e=>e.typ==="einloesung");
   backups=all.filter(e=>e.typ==="sicherung");
@@ -1649,6 +1651,7 @@ function renderStars(){
     ${frOffen.length?THEMEN.filter(x=>x[0]!=="pflicht").map(([k,ic,nm])=>{const ts=frOffen.filter(t=>taskThema(t)===k);if(!ts.length)return"";
       return `<div class="kgrp"><div class="kgrpk"><span class="kgi">${ic}</span><b>${esc(nm)}</b><span class="meta">${ts.length} ${ts.length===1?"Aufgabe":"Aufgaben"} · ${sF(ts.reduce((a,t)=>a+tW(t),0))} ⭐</span></div><div class="tasklist">${ts.map(row).join("")}</div></div>`}).join(""):`<p class="hint">${fr.length?"🎉 Alles erledigt für heute! Super!":"Gerade keine Aufgaben mit Sternen."}</p>`}
     ${frFertig.length?`<details class="mehrk kfertig"><summary>✅ Schon erledigt (${frFertig.length})</summary><div class="mehrin tasklist">${frFertig.map(row).join("")}</div></details>`:""}
+    ${verhKidHTML()}
     ${geldWahlHTML(KID)}${nachholHTML(KID)}
     <div class="mehrliste">
     ${mehr("🎁","Belohnungen",`<div class="tasklist">${rws||'<p class="hint">Noch keine Belohnungen.</p>'}</div>${last?`<p class="hint" style="margin:8px 0 0">Zuletzt eingelöst:</p><ul class="hint" style="margin:0;padding-left:18px">${last}</ul>`:""}${radHTML()}`)}
@@ -1674,6 +1677,7 @@ function renderStars(){
       <div class="actions" style="margin:8px 0">${TTS_OK&&tasks.length?`<button class="btn ghost" id="ttsBtn">🔊 Vorlesen</button>`:""}<button class="btn ghost" id="histBtn">📜 Verlauf</button></div>
       ${persons().filter(([k])=>tasks.some(t=>t.person===k)).map(([k,n])=>`<button class="btn ghost" data-vorschau="${k}" style="width:100%;margin:6px 0">👀 So sieht ${esc(n)} die App</button>`).join("")}
       ${persons().filter(([k])=>spielAbzugCfg()[k]).map(([k])=>nachholHTML(k)).join("")}
+      ${verhElternHTML()}
       ${tageHTML()}
       ${radWochenHTML()}
       ${radHTML()}
@@ -1702,7 +1706,7 @@ function renderStars(){
   document.querySelectorAll("[data-radd]").forEach(b=>b.onclick=()=>openRewardSheet(null));
   }
   {const kb=document.getElementById("kpBtn");if(kb)kb.onclick=kidPackSheet}
-  document.getElementById("histBtn").onclick=()=>showHistory(KID||"");wireSpiele();if(KID){wireUmfragen();wireGeldWahl()}wireAbzug();wireBonus();wireLimit();wireHilfen();wireGeld();
+  document.getElementById("histBtn").onclick=()=>showHistory(KID||"");wireSpiele();if(KID){wireUmfragen();wireGeldWahl();wireVerhKid()}else wireVerhEltern();wireAbzug();wireBonus();wireLimit();wireHilfen();wireGeld();
   document.querySelectorAll("[data-rad]").forEach(b=>b.onclick=()=>radDrehen(b.dataset.rad));
   document.querySelectorAll("[data-abzshow]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();showAbz(b.dataset.abzshow)});
   if(KID){setTimeout(neueAbz,900);setTimeout(minusPopup,2000);setTimeout(plusPopup,2600)}
@@ -1945,6 +1949,35 @@ function radWochenHTML(){if(KID)return"";const P=persons().filter(([k])=>tasks.s
       return `<div class="tagzeile"><div class="tagkopf"><b>${w===w0?"Diese Woche":fmt(w)+" – "+fmt(ende)}</b><span class="meta">${x.length?"":"nicht gedreht"}</span></div>
         ${x.map(l=>`<div class="meta">${fmt(l.datum)}: <b>${esc(String(l.titel||"").replace(/^🎡 Glücksrad:\s*/,""))}</b> ${+l.sterne?`<span class="plus">+${sF(+l.sterne)} ⭐</span>`:"🎁"} · ${l.abgelehnt?"❌ abgelehnt":l.offen?"⏳ wartet auf Bestätigung":"✅ bestätigt"}</div>`).join("")}</div>`}).join("");
     return `<button class="btn ghost" data-radgew="${p}" style="width:100%;margin:6px 0">🎁 Glücksrad-Gewinne von ${esc(n)} (${L.filter(l=>!l.abgelehnt).length})</button><details class="tage"><summary>🎡 Glücksrad von ${esc(n)} <span class="meta">(letzte 6 Wochen · ${L.filter(l=>l.datum>=W[5]).length}× gedreht)</span></summary>${zeilen}</details>`}).join("")}
+/* ---------- Verhaltensnote: Kind schätzt sich ein, Eltern bestätigen oder korrigieren ---------- */
+const NOTEN=[[1,"😁","Super",5],[2,"🙂","Gut",2],[3,"😐","Okay",1],[4,"😕","Nicht so gut",-2],[5,"😟","Schlecht",-3],[6,"😠","Sehr schlecht",-4]];
+const noteWert=n=>(NOTEN.find(x=>x[0]===+n)||[0,"","",0])[3];
+const noteSt=n=>{const w=noteWert(n);return w>0?`+${w} ⭐`:`−${-w} ⭐`};
+const verhVon=(p,d)=>verhLogs.find(l=>l.id===`vh-${p}-${d}`);
+async function noteSetzen(p,d,n){const alt=verhVon(p,d),w=noteWert(n);
+  if(taskLogs.some(l=>l.id===`vhplus-${p}-${d}`))await store.del(`vhplus-${p}-${d}`);if(redeems.some(x=>x.id===`vhminus-${p}-${d}`))await store.del(`vhminus-${p}-${d}`);
+  const o={typ:"erledigt",aufgabe:"verhalten",person:p,sterne:0,datum:d,titel:"📝 Verhaltensnote",note:+n,bestaetigt:today,...(alt&&alt.selbst?{selbst:alt.selbst}:{})};
+  await store.set(`vh-${p}-${d}`,o);
+  if(w>0)await store.set(`vhplus-${p}-${d}`,{typ:"erledigt",aufgabe:"bonus",person:p,sterne:w,datum:d,titel:`📝 Verhaltensnote ${n} (${fmt(d)})`});
+  else await store.set(`vhminus-${p}-${d}`,{typ:"einloesung",person:p,kosten:-w,titel:`📝 Verhaltensnote ${n} (${fmt(d)})`,datum:d,verhalten:true,note:+n});
+  toast(`📝 Note ${n} für ${PNAME[p]}: ${noteSt(n)}`);render()}
+function verhKidHTML(){if(!KID)return"";const v=verhVon(KID,today),gew=v?(v.bestaetigt?v.note:v.selbst):0;
+  return `<div class="verh"><div class="umfkopf"><b>📝 Wie war dein Verhalten heute?</b><button class="umfhoer klein" id="vhHoer" aria-label="Vorlesen">🔊</button></div>
+    ${v&&v.bestaetigt?`<p style="margin:4px 0"><b>Note ${v.note} ${NOTEN[v.note-1][1]}</b> · bestätigt: <b>${noteSt(v.note)}</b>${v.selbst&&v.selbst!==v.note?`<br><span class="meta">Du hattest dir eine ${v.selbst} gegeben.</span>`:""}</p>`
+    :`<div class="notenwahl">${NOTEN.map(([n,e,t,w])=>`<button data-vh="${n}" class="${gew===n?"an":""}"><span class="ne">${e}</span><b>${n}</b><span>${t}</span><small>${w>0?"+"+w:"−"+(-w)} ⭐</small></button>`).join("")}</div>
+    <p class="hint" style="margin:6px 0 0">${v?`Du hast dir eine <b>${v.selbst}</b> gegeben. ${ELT()} schauen sich das noch an.`:"Tippe auf die Note, die zu deinem Tag passt. Sei ehrlich!"}</p>`}</div>`}
+function wireVerhKid(){const h=document.getElementById("vhHoer");if(h)h.onclick=()=>{const v=verhVon(KID,today);speak(v&&v.bestaetigt?`Deine Note heute ist eine ${v.note}. Das gibt ${noteWert(v.note)>0?noteWert(v.note)+" Sterne dazu":(-noteWert(v.note))+" Sterne Abzug"}.`:"Wie war dein Verhalten heute? Eins ist super und gibt 5 Sterne. Zwei ist gut und gibt 2 Sterne. Drei ist okay und gibt 1 Stern. Vier ist nicht so gut, 2 Sterne Abzug. Fünf ist schlecht, 3 Sterne Abzug. Sechs ist sehr schlecht, 4 Sterne Abzug.")};
+  document.querySelectorAll("[data-vh]").forEach(b=>b.onclick=async()=>{const n=+b.dataset.vh,alt=verhVon(KID,today);if(alt&&alt.bestaetigt)return;
+    await store.set(`vh-${KID}-${today}`,{typ:"erledigt",aufgabe:"verhalten",person:KID,sterne:0,datum:today,titel:"📝 Verhaltensnote",selbst:n,offen:true});
+    const t=`Danke! Du hast dir eine ${n} gegeben. ${ELT()} schauen sich das noch an.`;toast("📝 "+t);if(ttsAuto())speak(t);render()})}
+function verhElternHTML(){if(KID||READONLY)return"";const P=persons().filter(([k])=>tasks.some(t=>t.person===k));if(!P.length)return"";
+  const tage=[today,addDays(today,-1)];
+  return P.map(([p,n])=>`<div class="verh"><b>📝 Verhaltensnote von ${esc(n)}</b>${tage.map(d=>{const v=verhVon(p,d),cur=v?(v.bestaetigt?v.note:v.selbst):0;
+    return `<div class="tagzeile"><div class="tagkopf"><span><b>${d===today?"Heute":"Gestern"}</b> ${v&&v.selbst?`· ${esc(n)} sagt: <b>${v.selbst}</b> ${NOTEN[v.selbst-1][1]}`:"· noch keine Einschätzung"}</span><span>${v&&v.bestaetigt?`✅ Note ${v.note} · ${noteSt(v.note)}`:""}</span></div>
+      <div class="notenmini">${NOTEN.map(([k,e])=>`<button data-vhset="${p}|${d}|${k}" class="${cur===k?(v&&v.bestaetigt?"an":"vor"):""}">${k}</button>`).join("")}${v&&v.selbst&&!v.bestaetigt?`<button class="btn" data-vhset="${p}|${d}|${v.selbst}">✅ ${v.selbst} bestätigen</button>`:""}</div></div>`}).join("")}
+    <p class="hint" style="margin:4px 0 0">1 = +5 ⭐ · 2 = +2 · 3 = +1 · 4 = −2 · 5 = −3 · 6 = −4. Antippen vergibt oder korrigiert die Note.</p></div>`).join("")}
+function wireVerhEltern(){document.querySelectorAll("[data-vhset]").forEach(b=>b.onclick=async()=>{const [p,d,n]=b.dataset.vhset.split("|");const v=verhVon(p,d);
+  if(v&&v.bestaetigt&&+v.note===+n)return;if(v&&v.bestaetigt&&!await askConfirm(`Note für ${fmt(d)} auf ${n} ändern?`,"Ändern"))return;await noteSetzen(p,d,+n)})}
 function tageHTML(){if(KID)return"";
   const P=persons().filter(([k])=>tasks.some(t=>t.person===k));if(!P.length)return"";
   const tag=(p,d)=>{const L=taskLogs.filter(l=>l.person===p&&l.datum===d&&l.aufgabe!=="korrektur"),sp=L.filter(l=>String(l.aufgabe||"").startsWith("spiel-")),ta=L.filter(l=>!String(l.aufgabe||"").startsWith("spiel-")&&l.aufgabe!=="bonus"&&!String(l.id||"").match(/^(perfekt|serie|zins)/));
@@ -2090,6 +2123,7 @@ function wireBonus(){
 const ELT=()=>String((typeof FAMCONF!=="undefined"&&FAMCONF&&FAMCONF.eltern)||"Mama oder Papa").trim()||"Mama oder Papa";
 const eltTxt=t=>String(t).replace(/Mama oder Papa/g,ELT());
 const KID_NEWS=[
+  {id:"k27",ic:"📝",t:"Deine Tagesnote",x:"Neu: Jeden Tag gibst du dir selbst eine Note für dein Verhalten, von 1 bis 6. Eins ist super und gibt 5 Sterne. Sechs ist sehr schlecht und kostet 4 Sterne. Mama oder Papa schauen es sich an und bestätigen die Note."},
   {id:"k26",ic:"✍️",t:"Neue Deutsch-Aufgaben",x:"Im Deutsch-Detektiv gibt es jetzt zwei neue Aufgaben: Du hörst ein Wort und schreibst es selbst. Oder ein Buchstabe fehlt und du setzt ihn ein. Mit dem Lautsprecher kannst du das Wort nochmal hören."},
   {id:"k25",ic:"📌",t:"Pflicht-Aufgaben zählen",x:"Ab jetzt gilt: Wenn eine Pflicht-Aufgabe am Tag offen bleibt, wird 1 Stern abgezogen. Die Tabletten musst du samstags nicht nehmen. An freien Tagen, zum Beispiel bei Ausflügen, musst du nichts machen."},
   {id:"k24",ic:"💶",t:"Echtes Geld beim Geld-Profi",x:"Wenn du beim Geld-Profi alle 10 Aufgaben richtig hast, sammelst du 5 Cent. Am letzten Tag im Monat darfst du entscheiden: sparen oder bar auszahlen lassen. Das ist echtes Geld für dich!"},
@@ -2759,9 +2793,9 @@ function levelHTML(p){const L=levelVon(p);return `<div class="lvlcard"><span cla
 function showAbz(p){sheet(`🏅 ${esc(PNAME[p]||"")}: Level & Abzeichen`,`${levelHTML(p)}<p class="hint">${abzVon(p).filter(b=>b.ok).length} von ${ABZ.length} Abzeichen geschafft</p>${abzHTML(p)}<button class="btn ghost" id="abX" style="margin-top:10px">Schließen</button>`);document.getElementById("abX").onclick=closeSheet}
 /* ---------- Abzug erklären: John bekommt den Grund angezeigt und vorgelesen ---------- */
 const WTAG=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
-function minusGrund(r){if(r.auto)return `weil du am ${WTAG[new Date(r.datum+"T12:00").getDay()]} ${r.grund==="spiel"?"nicht Mathe und Deutsch geschafft":r.grund==="pflicht"?`deine Pflicht-Aufgaben nicht erledigt${r.fehlt?" ("+r.fehlt+")":""}`:"keine Aufgabe gemacht"} hast`;
+function minusGrund(r){if(r.verhalten)return `Deine Verhaltensnote am ${WTAG[new Date(r.datum+"T12:00").getDay()]} war eine ${r.note}`;if(r.auto)return `weil du am ${WTAG[new Date(r.datum+"T12:00").getDay()]} ${r.grund==="spiel"?"nicht Mathe und Deutsch geschafft":r.grund==="pflicht"?`deine Pflicht-Aufgaben nicht erledigt${r.fehlt?" ("+r.fehlt+")":""}`:"keine Aufgabe gemacht"} hast`;
   const g=String(r.titel||"").replace(/^✏️\s*Korrektur:?\s*/,"").trim();return g?`Der Grund: ${g}`:"Es wurde kein Grund eingetragen. Frag "+ELT()+"."}
-const minusIst=r=>r.person===KID&&+r.kosten>0&&(r.auto||/^✏️\s*Korrektur/.test(r.titel||""));
+const minusIst=r=>r.person===KID&&+r.kosten>0&&(r.auto||r.verhalten||/^✏️\s*Korrektur/.test(r.titel||""));
 const ohneEmoji=t=>String(t).replace(/[\p{Extended_Pictographic}️]/gu,"").replace(/\s+/g," ").trim();
 function plusPopup(){if(!KID||!DATA_READY)return;let seen=null;try{seen=JSON.parse(localStorage.getItem("fk-nachhol")||"null")}catch(e){}
   const alle=taskLogs.filter(l=>l.person===KID&&String(l.id||"").startsWith("nachhol-"));if(!seen){try{localStorage.setItem("fk-nachhol",JSON.stringify(alle.map(l=>l.id)))}catch(e){}return}
@@ -2950,7 +2984,7 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="v137";
+const APP_VER="v138";
 const IS_MAIN_SITE=false;
 function supDB(){
   if(FS)return FS;
@@ -4817,6 +4851,10 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-02a",d:"2026-12-02",t:"📝 Verhaltensnote",items:[
+    "📝 Das Kind gibt sich jeden Tag selbst eine Note für sein Verhalten (1–6, mit Gesichtern und Vorlesen)",
+    "✅ Eltern bestätigen die Note oder korrigieren sie unter Sterne → Übersicht, auch für gestern",
+    "⭐ 1 = +5 ⭐, 2 = +2 ⭐, 3 = +1 ⭐, 4 = −2 ⭐, 5 = −3 ⭐, 6 = −4 ⭐. Abzüge bekommt das Kind mit Grund angezeigt"]},
   {v:"2026-12-01b",d:"2026-12-01",t:"🎁 Glücksrad-Gewinne",items:["🎁 Eigene Übersicht aller Glücksrad-Gewinne: wie oft gedreht, gewonnene Sterne, Sachgewinne. Noch nicht eingelöste Sachgewinne lassen sich als „erhalten“ abhaken"]},
   {v:"2026-12-01a",d:"2026-12-01",t:"🎡 Glücksrad-Übersicht",items:["🎡 Unter Sterne → Übersicht gibt es „Glücksrad – letzte 6 Wochen“: pro Woche, ob gedreht wurde, was gewonnen wurde und ob es bestätigt ist"]},
   {v:"2026-11-29c",d:"2026-11-29",t:"✍️ Wörter selbst schreiben",items:[
