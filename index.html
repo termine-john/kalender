@@ -630,6 +630,7 @@ body.mod-aus-sterne .tabs [data-view="sterne"],body.mod-aus-familie .tabs [data-
 .spbild{font-size:64px;text-align:center;line-height:1.1;margin:4px 0}.spwort{font-size:34px;font-weight:800;letter-spacing:.12em;text-align:center;margin:6px 0}.spwort .spl{color:#f0b429}.sptext{display:flex;gap:8px;margin:10px 0}.sptext input{flex:1;font-size:24px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:transparent;color:inherit;text-align:center}.sptext input.kurz{max-width:120px;margin:0 auto}.sptext .kok{padding:0 16px;border-radius:12px}
 .radsum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 10px}.radsum>div{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center;display:grid}.radsum b{font-size:1.3em}.radsum span{font-size:.8em;opacity:.75}
 .verh{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:10px 0;display:grid;gap:6px}.notenwahl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.notenwahl button{display:grid;justify-items:center;gap:1px;border:2px solid var(--line);border-radius:12px;background:transparent;color:inherit;padding:8px 2px;font:inherit}.notenwahl button.an{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 15%,transparent)}.notenwahl .ne{font-size:26px}.notenwahl b{font-size:1.2em}.notenwahl span{font-size:.75em}.notenwahl small{font-size:.75em;opacity:.8}
+.vwtag{background:transparent;border:1px solid var(--line);border-radius:8px;color:inherit;font:inherit;font-weight:700;padding:2px 4px;width:100%}.vwtag.an{background:var(--accent);color:#fff;border-color:transparent}
 .vhwoche{margin-top:6px}.vwtab{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.85rem;margin-top:4px}.vwtab th,.vwtab td{text-align:center;padding:3px 1px;border-bottom:1px solid var(--line)}.vwtab th:first-child{width:22%;text-align:left;font-size:.75rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vwtab th.heute{color:var(--accent)}.vwtab .vwe{display:block;font-size:18px;line-height:1}.vwtab td.plus{color:#2e9d4b;font-weight:700}.vwtab td.minus{color:#d33;font-weight:700}.vwtab td.best{background:rgba(127,127,127,.08)}
 .vhsend{display:block;width:100%;margin-top:8px;padding:12px;font-size:1.1rem}.vhsend:disabled{opacity:.5}
 .kritliste{display:grid;gap:6px;margin:6px 0}.kritrow{display:flex;align-items:center;gap:4px}.kritlab{display:flex;flex-direction:column;align-items:center;width:62px;flex:none;background:transparent;border:0;color:inherit;font:inherit;padding:0}.kritlab .ki{font-size:26px}.kritlab small{font-size:10px;line-height:1.1;text-align:center}.kritnoten{display:flex;gap:3px;flex:1}.kritnoten button{flex:1;min-width:0;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:inherit;font:inherit;font-weight:700}.kritnoten button.an{background:var(--accent);color:#fff;border-color:transparent}.vhergebnis{margin:8px 0 2px;padding:8px 10px;border-radius:12px;background:rgba(127,127,127,.12);font-size:1.05rem}.vhergebnis .ne{font-size:26px;vertical-align:middle}
@@ -1974,19 +1975,19 @@ async function noteSetzen(p,d,n){const alt=verhVon(p,d),w=noteWert(n);
   if(w>0)await store.set(`vhplus-${p}-${d}`,{typ:"erledigt",aufgabe:"bonus",person:p,sterne:w,datum:d,titel:`📝 Verhaltensnote ${n} (${fmt(d)})`});
   else await store.set(`vhminus-${p}-${d}`,{typ:"einloesung",person:p,kosten:-w,titel:`📝 Verhaltensnote ${n} (${fmt(d)})`,datum:d,verhalten:true,note:+n});
   toast(`📝 Note ${n} für ${PNAME[p]}: ${noteSt(n)}`);render()}
-let vhWo=0,vhWoOpen=false;
+let vhWo=0,vhWoOpen=false,vhTag="";
 function verhWocheHTML(p,kind){const w0=addDays(mondayOf(today),7*vhWo),T=[0,1,2,3,4,5,6].map(i=>addDays(w0,i)),V=T.map(d=>verhVon(p,d));
   const best=V.filter(v=>v&&v.bestaetigt),sum=best.reduce((a,v)=>a+noteWert(v.note),0),avg=best.length?(best.reduce((a,v)=>a+v.note,0)/best.length).toFixed(1).replace(".",","):"–";
   const zelle=(n,cls)=>n?`<td class="${cls||""}"><span class="vwe">${NOTEN[n-1][1]}</span><b>${n}</b></td>`:`<td class="meta">·</td>`;
   const kz=(v,id)=>{const k=v&&(v.kritE||v.krit),x=k&&k[id];return `<td>${x==="frei"?"➖":x?`<b>${x}</b>`:'<span class="meta">·</span>'}</td>`};
   return `<div class="vhwoche"><div class="tagkopf"><button class="umfhoer klein" data-vhwo="-1" aria-label="Woche zurück">◀</button><b>${vhWo===0?"Diese Woche":fmt(w0)+" – "+fmt(T[6])}</b><button class="umfhoer klein" data-vhwo="1" ${vhWo>=0?"disabled":""} aria-label="Woche vor">▶</button></div>
-  <table class="vwtab"><tr><th></th>${T.map(d=>`<th class="${d===today?"heute":""}">${WD[parse(d).getDay()]}</th>`).join("")}</tr>
+  <table class="vwtab"><tr><th></th>${T.map(d=>`<th class="${d===today?"heute":""}">${!kind&&d<=today?`<button class="vwtag ${d===vhTag?"an":""}" data-vhtag="${d}">${WD[parse(d).getDay()]}</button>`:WD[parse(d).getDay()]}</th>`).join("")}</tr>
   <tr><th>${kind?"Ich":esc(PNAME[p]||"Kind")}</th>${V.map(v=>zelle(v&&v.selbst)).join("")}</tr>
   <tr><th>${kind?"✅":"✅ Ihr"}</th>${V.map(v=>zelle(v&&v.bestaetigt&&v.note,"best")).join("")}</tr>
   <tr><th>⭐</th>${V.map(v=>v&&v.bestaetigt?`<td class="${noteWert(v.note)>0?"plus":"minus"}">${noteWert(v.note)>0?"+":"−"}${Math.abs(noteWert(v.note))}</td>`:`<td class="meta">·</td>`).join("")}</tr>
   ${kind?"":KRIT.map(([id,ic])=>`<tr class="vwk"><th>${ic}</th>${V.map(v=>kz(v,id)).join("")}</tr>`).join("")}</table>
-  <p class="meta" style="margin:4px 0 0">${best.length?`Woche: ${sum>=0?"+":"−"}${Math.abs(sum)} ⭐ · Schnitt Note ${avg}`:"Noch keine bestätigte Note in dieser Woche."}</p></div>`}
-function wireVerhWoche(){document.querySelectorAll("[data-vhwd]").forEach(d=>d.ontoggle=()=>{vhWoOpen=d.open});document.querySelectorAll("[data-vhwo]").forEach(b=>b.onclick=()=>{vhWo=Math.min(0,vhWo+ +b.dataset.vhwo);render()})}
+  <p class="meta" style="margin:4px 0 0">${best.length?`Woche: ${sum>=0?"+":"−"}${Math.abs(sum)} ⭐ · Schnitt Note ${avg}`:"Noch keine bestätigte Note in dieser Woche."}${kind?"":"<br>✏️ Tag antippen, um die Noten nachträglich zu ändern."}</p></div>`}
+function wireVerhWoche(){document.querySelectorAll("[data-vhtag]").forEach(b=>b.onclick=()=>{vhTag=b.dataset.vhtag;render();if(vhTag)setTimeout(()=>{const z=document.querySelector(".verh .tagzeile");if(z)z.scrollIntoView({behavior:"smooth",block:"center"})},50)});document.querySelectorAll("[data-vhwd]").forEach(d=>d.ontoggle=()=>{vhWoOpen=d.open});document.querySelectorAll("[data-vhwo]").forEach(b=>b.onclick=()=>{vhWo=Math.min(0,vhWo+ +b.dataset.vhwo);render()})}
 function verhKidHTML(){if(!KID)return"";const v=verhVon(KID,today),k=v&&v.krit,kn=kritNote(k);
   return `<div class="verh"><div class="umfkopf"><b>📝 Wie war dein Verhalten heute?</b><button class="umfhoer klein" id="vhHoer" aria-label="Vorlesen">🔊</button></div>
     ${v&&v.bestaetigt?`<p style="margin:4px 0"><b>Note ${v.note} ${NOTEN[v.note-1][1]}</b> · bestätigt: <b>${noteSt(v.note)}</b>${v.selbst&&v.selbst!==v.note?`<br><span class="meta">Du hattest dir eine ${v.selbst} gegeben.</span>`:""}</p>`
@@ -2008,9 +2009,9 @@ function wireVerhKid(){const h=document.getElementById("vhHoer");if(h)h.onclick=
     await store.set(`vh-${KID}-${today}`,{typ:"erledigt",aufgabe:"verhalten",person:KID,sterne:0,datum:today,titel:"📝 Verhaltensnote",krit:alt.krit,selbst:n,offen:true});
     const t=`Danke! Deine Note ${n} ist abgeschickt. ${ELT()} schauen sich das noch an.`;toast("📝 "+t);speak(t);if(typeof konfetti==="function")konfetti();render()}}
 function verhElternHTML(){if(KID||READONLY)return"";const P=persons().filter(([k])=>tasks.some(t=>t.person===k));if(!P.length)return"";
-  const tage=[today,addDays(today,-1)];
+  const tage=[...(vhTag&&vhTag<addDays(today,-1)?[vhTag]:[]),today,addDays(today,-1)];
   return P.map(([p,n])=>`<div class="verh"><b>📝 Verhaltensnote von ${esc(n)}</b>${tage.map(d=>{const v=verhVon(p,d),cur=v?(v.bestaetigt?v.note:v.selbst):0,ki=v&&v.krit,kE=vhE[p+"|"+d]||(v&&(v.kritE||v.krit))||{},kn=kritNote(kE);
-    return `<div class="tagzeile"><div class="tagkopf"><span><b>${d===today?"Heute":"Gestern"}</b> ${v&&v.selbst?`· ${esc(n)} sagt: <b>${v.selbst}</b> ${NOTEN[v.selbst-1][1]}`:v&&v.krit?"· noch nicht abgeschickt":"· noch keine Einschätzung"}</span><span>${v&&v.bestaetigt?`✅ Note ${v.note} · ${noteSt(v.note)}`:""}</span></div>
+    return `<div class="tagzeile"><div class="tagkopf"><span>${d===vhTag&&d<addDays(today,-1)?`<button class="umfhoer klein" data-vhtag="" aria-label="Schließen">✖</button> `:""}<b>${d===today?"Heute":d===addDays(today,-1)?"Gestern":fmt(d)}</b> ${v&&v.selbst?`· ${esc(n)} sagt: <b>${v.selbst}</b> ${NOTEN[v.selbst-1][1]}`:v&&v.krit?"· noch nicht abgeschickt":"· noch keine Einschätzung"}</span><span>${v&&v.bestaetigt?`✅ Note ${v.note} · ${noteSt(v.note)}`:""}</span></div>
       ${ki?`<p class="meta" style="margin:2px 0">${esc(n)}: ${KRIT.map(([id,ic])=>ic+(ki[id]==="frei"?"➖":ki[id]||"❔")).join(" · ")}</p>`:""}
       ${kritHTML(kE,`data-vhe="${p}|${d}" data-k`)}
       ${(()=>{const key=p+"|"+d,g=vhG[key],ziel=g||kn,fertig=kritFertig(kE)||g,schon=v&&v.bestaetigt&&!vhE[key]&&!g;
@@ -3030,7 +3031,7 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="v145";
+const APP_VER="v146";
 const IS_MAIN_SITE=false;
 function supDB(){
   if(FS)return FS;
@@ -4897,6 +4898,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-02h",d:"2026-12-02",t:"✏️ Noten nachträglich ändern",items:["In der Wochenübersicht einen Tag antippen: Die 5 Punkte und die Note dieses Tages lassen sich nachträglich ändern und neu bestätigen."]},
   {v:"2026-12-02g",d:"2026-12-02",t:"📅 Übersicht eingeklappt",items:["Die Wochenübersicht der Noten ist jetzt zugeklappt und öffnet sich beim Antippen."]},
   {v:"2026-12-02f",d:"2026-12-02",t:"📅 Wochenübersicht Noten",items:["Eltern: Änderungen werden erst mit „✅ Note bestätigen“ gebucht.","Wochenübersicht: Selbsteinschätzung, bestätigte Note, Sterne und die 5 Punkte pro Tag. Mit ◀ ▶ frühere Wochen ansehen.","John sieht „📅 Meine Woche“ mit seinen Noten."]},
   {v:"2026-12-02e",d:"2026-12-02",t:"✅ Note abschicken",items:["John schickt seine Einschätzung mit einem Knopf ab. Erst dann sehen die Eltern seine Note."]},
