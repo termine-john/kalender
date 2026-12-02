@@ -1974,7 +1974,7 @@ async function noteSetzen(p,d,n){const alt=verhVon(p,d),w=noteWert(n);
   if(w>0)await store.set(`vhplus-${p}-${d}`,{typ:"erledigt",aufgabe:"bonus",person:p,sterne:w,datum:d,titel:`📝 Verhaltensnote ${n} (${fmt(d)})`});
   else await store.set(`vhminus-${p}-${d}`,{typ:"einloesung",person:p,kosten:-w,titel:`📝 Verhaltensnote ${n} (${fmt(d)})`,datum:d,verhalten:true,note:+n});
   toast(`📝 Note ${n} für ${PNAME[p]}: ${noteSt(n)}`);render()}
-let vhWo=0;
+let vhWo=0,vhWoOpen=false;
 function verhWocheHTML(p,kind){const w0=addDays(mondayOf(today),7*vhWo),T=[0,1,2,3,4,5,6].map(i=>addDays(w0,i)),V=T.map(d=>verhVon(p,d));
   const best=V.filter(v=>v&&v.bestaetigt),sum=best.reduce((a,v)=>a+noteWert(v.note),0),avg=best.length?(best.reduce((a,v)=>a+v.note,0)/best.length).toFixed(1).replace(".",","):"–";
   const zelle=(n,cls)=>n?`<td class="${cls||""}"><span class="vwe">${NOTEN[n-1][1]}</span><b>${n}</b></td>`:`<td class="meta">·</td>`;
@@ -1986,7 +1986,7 @@ function verhWocheHTML(p,kind){const w0=addDays(mondayOf(today),7*vhWo),T=[0,1,2
   <tr><th>⭐</th>${V.map(v=>v&&v.bestaetigt?`<td class="${noteWert(v.note)>0?"plus":"minus"}">${noteWert(v.note)>0?"+":"−"}${Math.abs(noteWert(v.note))}</td>`:`<td class="meta">·</td>`).join("")}</tr>
   ${kind?"":KRIT.map(([id,ic])=>`<tr class="vwk"><th>${ic}</th>${V.map(v=>kz(v,id)).join("")}</tr>`).join("")}</table>
   <p class="meta" style="margin:4px 0 0">${best.length?`Woche: ${sum>=0?"+":"−"}${Math.abs(sum)} ⭐ · Schnitt Note ${avg}`:"Noch keine bestätigte Note in dieser Woche."}</p></div>`}
-function wireVerhWoche(){document.querySelectorAll("[data-vhwo]").forEach(b=>b.onclick=()=>{vhWo=Math.min(0,vhWo+ +b.dataset.vhwo);render()})}
+function wireVerhWoche(){document.querySelectorAll("[data-vhwd]").forEach(d=>d.ontoggle=()=>{vhWoOpen=d.open});document.querySelectorAll("[data-vhwo]").forEach(b=>b.onclick=()=>{vhWo=Math.min(0,vhWo+ +b.dataset.vhwo);render()})}
 function verhKidHTML(){if(!KID)return"";const v=verhVon(KID,today),k=v&&v.krit,kn=kritNote(k);
   return `<div class="verh"><div class="umfkopf"><b>📝 Wie war dein Verhalten heute?</b><button class="umfhoer klein" id="vhHoer" aria-label="Vorlesen">🔊</button></div>
     ${v&&v.bestaetigt?`<p style="margin:4px 0"><b>Note ${v.note} ${NOTEN[v.note-1][1]}</b> · bestätigt: <b>${noteSt(v.note)}</b>${v.selbst&&v.selbst!==v.note?`<br><span class="meta">Du hattest dir eine ${v.selbst} gegeben.</span>`:""}</p>`
@@ -1996,7 +1996,7 @@ function verhKidHTML(){if(!KID)return"";const v=verhVon(KID,today),k=v&&v.krit,k
     ${kn?`<div class="vhergebnis"><span class="ne">${NOTEN[kn-1][1]}</span> Deine Note: <b>${kn}</b> · ${noteSt(kn)}<br><small class="meta">Schnitt ${kritSchnittTxt(k)}</small></div>`:""}
     <button class="btn vhsend" id="vhSend" ${kritFertig(k)?"":"disabled"}>${kritFertig(k)?`✅ Note ${kn} abschicken`:`Noch ${KRIT.filter(([id])=>!kritOk(k&&k[id])).length} Bild${KRIT.filter(([id])=>!kritOk(k&&k[id])).length===1?"":"er"} offen`}</button>
     <p class="hint" style="margin:6px 0 0">Sei ehrlich! 🙂</p>`}
-    <details class="mehrk"><summary>📅 Meine Woche</summary>${verhWocheHTML(KID,true)}</details></div>`}
+    <details class="mehrk" data-vhwd ${vhWoOpen?"open":""}><summary>📅 Meine Woche</summary>${verhWocheHTML(KID,true)}</details></div>`}
 function wireVerhKid(){const h=document.getElementById("vhHoer");if(h)h.onclick=()=>{const v=verhVon(KID,today);speak(v&&v.bestaetigt?`Deine Note heute ist eine ${v.note}. Das gibt ${noteWert(v.note)>0?noteWert(v.note)+" Sterne dazu":(-noteWert(v.note))+" Sterne Abzug"}.`:"Wie war dein Verhalten heute? Gib jedem Bild eine Note von 1 bis 6. Ohr: Hast du auf Mama gehört? Arm: Aufgaben selbst gemacht? Bett: Bettfertig ohne Erinnern? Brotdose: allein gemacht? Dusche: ohne Erinnern geduscht? Der Strich heißt: heute nicht dran. Die App rechnet dann deine Note aus. Eins gibt 5 Sterne. Zwei gibt 3 Sterne. Drei gibt 1 Stern. Vier kostet 2 Sterne. Fünf kostet 3 Sterne. Sechs kostet 4 Sterne.")};
   document.querySelectorAll("[data-vhk]").forEach(b=>b.onclick=async()=>{const id=b.dataset.vhk,n=b.dataset.n,kr=KRIT.find(x=>x[0]===id);
     if(n==="hoer"){speak(kr[3]);return}
@@ -2018,7 +2018,7 @@ function verhElternHTML(){if(KID||READONLY)return"";const P=persons().filter(([k
       <details class="mehrk" ${g?"open":""}><summary class="meta">Gesamtnote direkt festlegen</summary><div class="notenmini">${NOTEN.map(([k])=>`<button data-vhg="${key}|${k}" class="${g===k?"an":(!g&&cur===k)?"vor":""}">${k}</button>`).join("")}${g?`<button data-vhg="${key}|0">✖ zurück</button>`:""}</div></details>
       ${schon?`<p class="meta" style="margin:4px 0">✅ Note ${v.note} bestätigt. Zum Ändern oben antippen, dann neu bestätigen.</p>`:`<button class="btn vhsend" data-vhok="${key}|${ziel||0}" ${fertig&&ziel?"":"disabled"}>${fertig&&ziel?`✅ Note ${ziel} bestätigen (${noteSt(ziel)})`:`Noch ${KRIT.filter(([id])=>!kritOk(kE[id])).length} Punkt(e) offen`}</button>`}`})()}</div>`}).join("")}
     <p class="hint" style="margin:4px 0 0">Jeder Punkt bekommt 1–6 (ohne Aufforderung): 👂 gehört · 💪 Aufgaben selbst · 🛏️ Bett · 🥪 Brotdose · 🚿 Duschen. Summe ÷ 5 = Note (gerundet; ➖ zählt nicht mit).<br>1 = +5 ⭐ · 2 = +3 · 3 = +1 · 4 = −2 · 5 = −3 · 6 = −4.</p>
-    <details class="mehrk"><summary><b>📅 Wochenübersicht</b></summary>${verhWocheHTML(p,false)}</details></div>`).join("")}
+    <details class="mehrk" data-vhwd ${vhWoOpen?"open":""}><summary><b>📅 Wochenübersicht</b></summary>${verhWocheHTML(p,false)}</details></div>`).join("")}
 function wireVerhEltern(){document.querySelectorAll("[data-vhe]").forEach(b=>b.onclick=()=>{const key=b.dataset.vhe,[p,d]=key.split("|"),v=verhVon(p,d),n=b.dataset.n,kr=KRIT.find(x=>x[0]===b.dataset.k);if(n==="hoer"){speak(kr[2]);return}
   const k={...(vhE[key]||(v&&(v.kritE||v.krit))||{})};k[b.dataset.k]=n==="frei"?"frei":+n;vhE[key]=k;render()});
   document.querySelectorAll("[data-vhg]").forEach(b=>b.onclick=()=>{const [p,d,n]=b.dataset.vhg.split("|"),key=p+"|"+d;if(+n)vhG[key]=+n;else delete vhG[key];render()});
@@ -3030,7 +3030,7 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="v144";
+const APP_VER="v145";
 const IS_MAIN_SITE=false;
 function supDB(){
   if(FS)return FS;
