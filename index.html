@@ -2018,7 +2018,7 @@ function verhElternHTML(){if(KID||READONLY)return"";const P=persons().filter(([k
       <details class="mehrk" ${g?"open":""}><summary class="meta">Gesamtnote direkt festlegen</summary><div class="notenmini">${NOTEN.map(([k])=>`<button data-vhg="${key}|${k}" class="${g===k?"an":(!g&&cur===k)?"vor":""}">${k}</button>`).join("")}${g?`<button data-vhg="${key}|0">✖ zurück</button>`:""}</div></details>
       ${schon?`<p class="meta" style="margin:4px 0">✅ Note ${v.note} bestätigt. Zum Ändern oben antippen, dann neu bestätigen.</p>`:`<button class="btn vhsend" data-vhok="${key}|${ziel||0}" ${fertig&&ziel?"":"disabled"}>${fertig&&ziel?`✅ Note ${ziel} bestätigen (${noteSt(ziel)})`:`Noch ${KRIT.filter(([id])=>!kritOk(kE[id])).length} Punkt(e) offen`}</button>`}`})()}</div>`}).join("")}
     <p class="hint" style="margin:4px 0 0">Jeder Punkt bekommt 1–6 (ohne Aufforderung): 👂 gehört · 💪 Aufgaben selbst · 🛏️ Bett · 🥪 Brotdose · 🚿 Duschen. Summe ÷ 5 = Note (gerundet; ➖ zählt nicht mit).<br>1 = +5 ⭐ · 2 = +3 · 3 = +1 · 4 = −2 · 5 = −3 · 6 = −4.</p>
-    <details class="mehrk" open><summary><b>📅 Wochenübersicht</b></summary>${verhWocheHTML(p,false)}</details></div>`).join("")}
+    <details class="mehrk"><summary><b>📅 Wochenübersicht</b></summary>${verhWocheHTML(p,false)}</details></div>`).join("")}
 function wireVerhEltern(){document.querySelectorAll("[data-vhe]").forEach(b=>b.onclick=()=>{const key=b.dataset.vhe,[p,d]=key.split("|"),v=verhVon(p,d),n=b.dataset.n,kr=KRIT.find(x=>x[0]===b.dataset.k);if(n==="hoer"){speak(kr[2]);return}
   const k={...(vhE[key]||(v&&(v.kritE||v.krit))||{})};k[b.dataset.k]=n==="frei"?"frei":+n;vhE[key]=k;render()});
   document.querySelectorAll("[data-vhg]").forEach(b=>b.onclick=()=>{const [p,d,n]=b.dataset.vhg.split("|"),key=p+"|"+d;if(+n)vhG[key]=+n;else delete vhG[key];render()});
@@ -3030,7 +3030,7 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="v143";
+const APP_VER="v144";
 const IS_MAIN_SITE=false;
 function supDB(){
   if(FS)return FS;
@@ -4897,6 +4897,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-02g",d:"2026-12-02",t:"📅 Übersicht eingeklappt",items:["Die Wochenübersicht der Noten ist jetzt zugeklappt und öffnet sich beim Antippen."]},
   {v:"2026-12-02f",d:"2026-12-02",t:"📅 Wochenübersicht Noten",items:["Eltern: Änderungen werden erst mit „✅ Note bestätigen“ gebucht.","Wochenübersicht: Selbsteinschätzung, bestätigte Note, Sterne und die 5 Punkte pro Tag. Mit ◀ ▶ frühere Wochen ansehen.","John sieht „📅 Meine Woche“ mit seinen Noten."]},
   {v:"2026-12-02e",d:"2026-12-02",t:"✅ Note abschicken",items:["John schickt seine Einschätzung mit einem Knopf ab. Erst dann sehen die Eltern seine Note."]},
   {v:"2026-12-02d",d:"2026-12-02",t:"📝 Note wird ausgerechnet",items:["Jeder der 5 Punkte bekommt eine Note von 1 bis 6.","Summe ÷ 5 = Tagesnote (gerundet). ➖ = heute nicht dran, zählt nicht mit.","Gesamtnote kann trotzdem direkt geändert werden."]},
