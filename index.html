@@ -632,6 +632,7 @@ body.mod-aus-sterne .tabs [data-view="sterne"],body.mod-aus-familie .tabs [data-
 .verh{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:10px 0;display:grid;gap:6px}.notenwahl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.notenwahl button{display:grid;justify-items:center;gap:1px;border:2px solid var(--line);border-radius:12px;background:transparent;color:inherit;padding:8px 2px;font:inherit}.notenwahl button.an{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 15%,transparent)}.notenwahl .ne{font-size:26px}.notenwahl b{font-size:1.2em}.notenwahl span{font-size:.75em}.notenwahl small{font-size:.75em;opacity:.8}
 .vwtag{background:transparent;border:1px solid var(--line);border-radius:8px;color:inherit;font:inherit;font-weight:700;padding:2px 4px;width:100%}.vwtag.an{background:var(--accent);color:#fff;border-color:transparent}
 .vhwoche{margin-top:6px}.vwtab{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.85rem;margin-top:4px}.vwtab th,.vwtab td{text-align:center;padding:3px 1px;border-bottom:1px solid var(--line)}.vwtab th:first-child{width:22%;text-align:left;font-size:.75rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vwtab th.heute{color:var(--accent)}.vwtab .vwe{display:block;font-size:18px;line-height:1}.vwtab td.plus{color:#2e9d4b;font-weight:700}.vwtab td.minus{color:#d33;font-weight:700}.vwtab td.best{background:rgba(127,127,127,.08)}
+.verhzu{opacity:.8}
 .vhsend{display:block;width:100%;margin-top:8px;padding:12px;font-size:1.1rem}.vhsend:disabled{opacity:.5}
 .kritliste{display:grid;gap:6px;margin:6px 0}.kritrow{display:flex;align-items:center;gap:4px}.kritlab{display:flex;flex-direction:column;align-items:center;width:62px;flex:none;background:transparent;border:0;color:inherit;font:inherit;padding:0}.kritlab .ki{font-size:26px}.kritlab small{font-size:10px;line-height:1.1;text-align:center}.kritnoten{display:flex;gap:3px;flex:1}.kritnoten button{flex:1;min-width:0;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:inherit;font:inherit;font-weight:700}.kritnoten button.an{background:var(--accent);color:#fff;border-color:transparent}.vhergebnis{margin:8px 0 2px;padding:8px 10px;border-radius:12px;background:rgba(127,127,127,.12);font-size:1.05rem}.vhergebnis .ne{font-size:26px;vertical-align:middle}
 .kritwahl{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:6px 0}.kritwahl button{display:flex;flex-direction:column;align-items:center;padding:6px 2px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font:inherit;color:inherit;min-height:74px}.notenwahl button.vor{border:2px dashed var(--accent)}.kritwahl .ki{font-size:26px}.kritwahl .ks{font-size:16px}.kritwahl small{font-size:10px;line-height:1.1;text-align:center}.kritwahl .k-ja{border-color:#2e9d4b;background:rgba(46,157,75,.22)}.kritwahl .k-nein{border-color:#d33;background:rgba(221,51,51,.2)}.kritwahl .k-frei{opacity:.55}
@@ -1988,7 +1989,11 @@ function verhWocheHTML(p,kind){const w0=addDays(mondayOf(today),7*vhWo),T=[0,1,2
   ${kind?"":KRIT.map(([id,ic])=>`<tr class="vwk"><th>${ic}</th>${V.map(v=>kz(v,id)).join("")}</tr>`).join("")}</table>
   <p class="meta" style="margin:4px 0 0">${best.length?`Woche: ${sum>=0?"+":"−"}${Math.abs(sum)} ⭐ · Schnitt Note ${avg}`:"Noch keine bestätigte Note in dieser Woche."}${kind?"":"<br>✏️ Tag antippen, um die Noten nachträglich zu ändern."}</p></div>`}
 function wireVerhWoche(){document.querySelectorAll("[data-vhtag]").forEach(b=>b.onclick=()=>{vhTag=b.dataset.vhtag;render();if(vhTag)setTimeout(()=>{const z=document.querySelector(".verh .tagzeile");if(z)z.scrollIntoView({behavior:"smooth",block:"center"})},50)});document.querySelectorAll("[data-vhwd]").forEach(d=>d.ontoggle=()=>{vhWoOpen=d.open});document.querySelectorAll("[data-vhwo]").forEach(b=>b.onclick=()=>{vhWo=Math.min(0,vhWo+ +b.dataset.vhwo);render()})}
+let VH_AB=18,vhTimer=0;
+const vhAbend=()=>new Date().getHours()>=VH_AB;
+function vhWecker(){if(vhTimer||vhAbend())return;const z=new Date();z.setHours(VH_AB,0,5,0);vhTimer=setTimeout(()=>{vhTimer=0;render()},Math.max(1000,z-new Date()))}
 function verhKidHTML(){if(!KID)return"";const v=verhVon(KID,today),k=v&&v.krit,kn=kritNote(k);
+  if(!vhAbend()&&!(v&&v.selbst))return `<div class="verh verhzu"><div class="umfkopf"><span>🔒 📝 Deine Tagesnote gibt es ab <b>18 Uhr</b>.</span><button class="umfhoer klein" id="vhHoer" aria-label="Vorlesen">🔊</button></div></div>`;
   return `<div class="verh"><div class="umfkopf"><b>📝 Wie war dein Verhalten heute?</b><button class="umfhoer klein" id="vhHoer" aria-label="Vorlesen">🔊</button></div>
     ${v&&v.bestaetigt?`<p style="margin:4px 0"><b>Note ${v.note} ${NOTEN[v.note-1][1]}</b> · bestätigt: <b>${noteSt(v.note)}</b>${v.selbst&&v.selbst!==v.note?`<br><span class="meta">Du hattest dir eine ${v.selbst} gegeben.</span>`:""}</p>`
     :v&&v.selbst?`<p class="meta" style="margin:4px 0">${KRIT.map(([id,ic])=>ic+" "+(k&&k[id]==="frei"?"➖":(k&&k[id])||"❔")).join(" · ")}</p>
@@ -1998,10 +2003,10 @@ function verhKidHTML(){if(!KID)return"";const v=verhVon(KID,today),k=v&&v.krit,k
     <button class="btn vhsend" id="vhSend" ${kritFertig(k)?"":"disabled"}>${kritFertig(k)?`✅ Note ${kn} abschicken`:`Noch ${KRIT.filter(([id])=>!kritOk(k&&k[id])).length} Bild${KRIT.filter(([id])=>!kritOk(k&&k[id])).length===1?"":"er"} offen`}</button>
     <p class="hint" style="margin:6px 0 0">Sei ehrlich! 🙂</p>`}
     <details class="mehrk" data-vhwd ${vhWoOpen?"open":""}><summary>📅 Meine Woche</summary>${verhWocheHTML(KID,true)}</details></div>`}
-function wireVerhKid(){const h=document.getElementById("vhHoer");if(h)h.onclick=()=>{const v=verhVon(KID,today);speak(v&&v.bestaetigt?`Deine Note heute ist eine ${v.note}. Das gibt ${noteWert(v.note)>0?noteWert(v.note)+" Sterne dazu":(-noteWert(v.note))+" Sterne Abzug"}.`:"Wie war dein Verhalten heute? Gib jedem Bild eine Note von 1 bis 6. Ohr: Hast du auf Mama gehört? Arm: Aufgaben selbst gemacht? Bett: Bettfertig ohne Erinnern? Brotdose: allein gemacht? Dusche: ohne Erinnern geduscht? Der Strich heißt: heute nicht dran. Die App rechnet dann deine Note aus. Eins gibt 5 Sterne. Zwei gibt 3 Sterne. Drei gibt 1 Stern. Vier kostet 2 Sterne. Fünf kostet 3 Sterne. Sechs kostet 4 Sterne.")};
+function wireVerhKid(){vhWecker();const h=document.getElementById("vhHoer");if(h)h.onclick=()=>{const v=verhVon(KID,today);if(!vhAbend()&&!(v&&v.selbst)){speak("Deine Tagesnote kannst du heute Abend ab 18 Uhr machen. Bis dahin: gut benehmen!");return}speak(v&&v.bestaetigt?`Deine Note heute ist eine ${v.note}. Das gibt ${noteWert(v.note)>0?noteWert(v.note)+" Sterne dazu":(-noteWert(v.note))+" Sterne Abzug"}.`:"Wie war dein Verhalten heute? Gib jedem Bild eine Note von 1 bis 6. Ohr: Hast du auf Mama gehört? Arm: Aufgaben selbst gemacht? Bett: Bettfertig ohne Erinnern? Brotdose: allein gemacht? Dusche: ohne Erinnern geduscht? Der Strich heißt: heute nicht dran. Die App rechnet dann deine Note aus. Eins gibt 5 Sterne. Zwei gibt 3 Sterne. Drei gibt 1 Stern. Vier kostet 2 Sterne. Fünf kostet 3 Sterne. Sechs kostet 4 Sterne.")};
   document.querySelectorAll("[data-vhk]").forEach(b=>b.onclick=async()=>{const id=b.dataset.vhk,n=b.dataset.n,kr=KRIT.find(x=>x[0]===id);
     if(n==="hoer"){speak(kr[3]);return}
-    const alt=verhVon(KID,today);if(alt&&(alt.bestaetigt||alt.selbst))return;const k={...(alt&&alt.krit||{})};k[id]=n==="frei"?"frei":+n;
+    const alt=verhVon(KID,today);if(!vhAbend()||alt&&(alt.bestaetigt||alt.selbst))return;const k={...(alt&&alt.krit||{})};k[id]=n==="frei"?"frei":+n;
     await store.set(`vh-${KID}-${today}`,{typ:"erledigt",aufgabe:"verhalten",person:KID,sterne:0,datum:today,titel:"📝 Verhaltensnote",krit:k,offen:true});
     let t=kr[2]+": "+(n==="frei"?"heute nicht dran":"Note "+n)+".";if(kritFertig(k))t+=` Alles getippt! Deine Note ist eine ${kritNote(k)}. Drück jetzt auf abschicken.`;
     speak(t);render()});
@@ -2010,7 +2015,7 @@ function wireVerhKid(){const h=document.getElementById("vhHoer");if(h)h.onclick=
     const t=`Danke! Deine Note ${n} ist abgeschickt. ${ELT()} schauen sich das noch an.`;toast("📝 "+t);speak(t);if(typeof konfetti==="function")konfetti();render()}}
 function verhElternHTML(){if(KID||READONLY)return"";const P=persons().filter(([k])=>tasks.some(t=>t.person===k));if(!P.length)return"";
   const tage=[...(vhTag&&vhTag<addDays(today,-1)?[vhTag]:[]),today,addDays(today,-1)];
-  return P.map(([p,n])=>`<div class="verh"><b>📝 Verhaltensnote von ${esc(n)}</b>${tage.map(d=>{const v=verhVon(p,d),cur=v?(v.bestaetigt?v.note:v.selbst):0,ki=v&&v.krit,kE=vhE[p+"|"+d]||(v&&(v.kritE||v.krit))||{},kn=kritNote(kE);
+  return P.map(([p,n])=>`<div class="verh"><b>📝 Verhaltensnote von ${esc(n)}</b>${tage.map(d=>{if(d===today&&!vhAbend())return `<div class="tagzeile"><div class="tagkopf"><b>Heute</b><span class="meta">🔒 Bewertung ab 18 Uhr</span></div></div>`;const v=verhVon(p,d),cur=v?(v.bestaetigt?v.note:v.selbst):0,ki=v&&v.krit,kE=vhE[p+"|"+d]||(v&&(v.kritE||v.krit))||{},kn=kritNote(kE);
     return `<div class="tagzeile"><div class="tagkopf"><span>${d===vhTag&&d<addDays(today,-1)?`<button class="umfhoer klein" data-vhtag="" aria-label="Schließen">✖</button> `:""}<b>${d===today?"Heute":d===addDays(today,-1)?"Gestern":fmt(d)}</b> ${v&&v.selbst?`· ${esc(n)} sagt: <b>${v.selbst}</b> ${NOTEN[v.selbst-1][1]}`:v&&v.krit?"· noch nicht abgeschickt":"· noch keine Einschätzung"}</span><span>${v&&v.bestaetigt?`✅ Note ${v.note} · ${noteSt(v.note)}`:""}</span></div>
       ${ki?`<p class="meta" style="margin:2px 0">${esc(n)}: ${KRIT.map(([id,ic])=>ic+(ki[id]==="frei"?"➖":ki[id]||"❔")).join(" · ")}</p>`:""}
       ${kritHTML(kE,`data-vhe="${p}|${d}" data-k`)}
@@ -2020,7 +2025,7 @@ function verhElternHTML(){if(KID||READONLY)return"";const P=persons().filter(([k
       ${schon?`<p class="meta" style="margin:4px 0">✅ Note ${v.note} bestätigt. Zum Ändern oben antippen, dann neu bestätigen.</p>`:`<button class="btn vhsend" data-vhok="${key}|${ziel||0}" ${fertig&&ziel?"":"disabled"}>${fertig&&ziel?`✅ Note ${ziel} bestätigen (${noteSt(ziel)})`:`Noch ${KRIT.filter(([id])=>!kritOk(kE[id])).length} Punkt(e) offen`}</button>`}`})()}</div>`}).join("")}
     <p class="hint" style="margin:4px 0 0">Jeder Punkt bekommt 1–6 (ohne Aufforderung): 👂 gehört · 💪 Aufgaben selbst · 🛏️ Bett · 🥪 Brotdose · 🚿 Duschen. Summe ÷ 5 = Note (gerundet; ➖ zählt nicht mit).<br>1 = +5 ⭐ · 2 = +3 · 3 = +1 · 4 = −2 · 5 = −3 · 6 = −4.</p>
     <details class="mehrk" data-vhwd ${vhWoOpen?"open":""}><summary><b>📅 Wochenübersicht</b></summary>${verhWocheHTML(p,false)}</details></div>`).join("")}
-function wireVerhEltern(){document.querySelectorAll("[data-vhe]").forEach(b=>b.onclick=()=>{const key=b.dataset.vhe,[p,d]=key.split("|"),v=verhVon(p,d),n=b.dataset.n,kr=KRIT.find(x=>x[0]===b.dataset.k);if(n==="hoer"){speak(kr[2]);return}
+function wireVerhEltern(){vhWecker();document.querySelectorAll("[data-vhe]").forEach(b=>b.onclick=()=>{const key=b.dataset.vhe,[p,d]=key.split("|"),v=verhVon(p,d),n=b.dataset.n,kr=KRIT.find(x=>x[0]===b.dataset.k);if(n==="hoer"){speak(kr[2]);return}
   const k={...(vhE[key]||(v&&(v.kritE||v.krit))||{})};k[b.dataset.k]=n==="frei"?"frei":+n;vhE[key]=k;render()});
   document.querySelectorAll("[data-vhg]").forEach(b=>b.onclick=()=>{const [p,d,n]=b.dataset.vhg.split("|"),key=p+"|"+d;if(+n)vhG[key]=+n;else delete vhG[key];render()});
   document.querySelectorAll("[data-vhok]").forEach(b=>b.onclick=async()=>{const [p,d,n]=b.dataset.vhok.split("|"),key=p+"|"+d;if(!+n)return;const v=verhVon(p,d);
@@ -3031,7 +3036,7 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="v146";
+const APP_VER="v147";
 const IS_MAIN_SITE=false;
 function supDB(){
   if(FS)return FS;
@@ -4898,6 +4903,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-03a",d:"2026-12-03",t:"🔒 Tagesnote ab 18 Uhr",items:["Die Verhaltensnote für heute kann erst ab 18 Uhr abgegeben und bestätigt werden.","Vorher sieht John nur: „Deine Tagesnote gibt es ab 18 Uhr“."]},
   {v:"2026-12-02h",d:"2026-12-02",t:"✏️ Noten nachträglich ändern",items:["In der Wochenübersicht einen Tag antippen: Die 5 Punkte und die Note dieses Tages lassen sich nachträglich ändern und neu bestätigen."]},
   {v:"2026-12-02g",d:"2026-12-02",t:"📅 Übersicht eingeklappt",items:["Die Wochenübersicht der Noten ist jetzt zugeklappt und öffnet sich beim Antippen."]},
   {v:"2026-12-02f",d:"2026-12-02",t:"📅 Wochenübersicht Noten",items:["Eltern: Änderungen werden erst mit „✅ Note bestätigen“ gebucht.","Wochenübersicht: Selbsteinschätzung, bestätigte Note, Sterne und die 5 Punkte pro Tag. Mit ◀ ▶ frühere Wochen ansehen.","John sieht „📅 Meine Woche“ mit seinen Noten."]},
