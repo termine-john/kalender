@@ -46,6 +46,17 @@ html{-webkit-text-size-adjust:100%}:root{padding-top:env(safe-area-inset-top,0px
   --c-p1:#f08aaa; --c-p1-bg:#3a1f2a; --c-john:#6fd1c2; --c-john-bg:#16332f;
   --c-p3:#f0b26b; --c-p3-bg:#3a2a17; --c-gem:#a99bf2; --c-gem-bg:#2a2548;
   --work:#c9d4da; --work-bg:#26333b; --vac:#8bd08e; --vac-bg:#1d3320; --today:#2c2a1a; --imp:#ff6b6b; --papa:#4a1d22; --papa-fg:#ff9e9e; --bday:#ffd27a; --bday-bg:#3d2d10; --star:#ffcc4d; --fer:#17324a; --fer-fg:#9ccbf0; --feier:#ff8a7a; color-scheme:dark}
+/* Design „Sternennacht“ */
+:root[data-theme="nacht"]{
+  --bg:#161A36; --surface:#222850; --fg:#F1F3FF; --muted:#AEB5DA; --line:#343B6E; --accent:#FFD25A; --band:#1D2250; --on-band:#F1F3FF; --on-band-dim:#AEB5DA;
+  --c-p1:#FF8FB1; --c-p1-bg:#3A2448; --c-john:#7CC4FF; --c-john-bg:#1E3462; --c-p3:#8CE99A; --c-p3-bg:#1E3D3C; --c-gem:#FFC078; --c-gem-bg:#3C2F45;
+  --work:#D6DBF5; --work-bg:#2A3062; --vac:#8CE99A; --vac-bg:#1E3D3C; --today:#2C2E62; --imp:#FF8787; --papa:#48244A; --papa-fg:#FFA8C5; --bday:#FFD25A; --bday-bg:#3A3424; --star:#FFD25A; --fer:#22396A; --fer-fg:#A5D8FF; --feier:#FF8787;
+  --f-display:ui-rounded,"SF Pro Rounded","Nunito","Varela Round",system-ui,sans-serif; color-scheme:dark}
+:root[data-theme="nacht"] body{background-color:#161A36;background-image:radial-gradient(1.5px 1.5px at 12% 8%,#FFE08A 50%,transparent 51%),radial-gradient(1px 1px at 78% 4%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 55% 14%,rgba(255,255,255,.7) 50%,transparent 51%),radial-gradient(1px 1px at 90% 22%,#FFE08A 50%,transparent 51%),radial-gradient(1px 1px at 30% 26%,rgba(255,255,255,.6) 50%,transparent 51%);background-attachment:fixed}
+:root[data-theme="nacht"] .appbar{background:var(--band);border:1px solid var(--line);box-shadow:0 10px 30px rgba(5,8,30,.45);border-radius:22px}
+:root[data-theme="nacht"] h1,:root[data-theme="nacht"] h2,:root[data-theme="nacht"] h3,:root[data-theme="nacht"] .sec{font-family:var(--f-display);letter-spacing:0}
+:root[data-theme="nacht"] .btn{border-radius:14px;font-weight:700}
+:root[data-theme="nacht"] .tabs{border-radius:16px}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.4;
   padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));padding-block:12px 96px}
@@ -742,7 +753,7 @@ textarea.cfg{font:inherit;font-size:.8rem;font-family:ui-monospace,monospace;col
 /* Darstellung: Standard dunkel, umschaltbar (dunkel / hell / wie Handy) */
 (function(){var t="dark";try{t=localStorage.getItem("fk-theme")||"dark"}catch(e){}
   if(t!=="auto")document.documentElement.setAttribute("data-theme",t);
-  var m=document.querySelector('meta[name="theme-color"]');if(m&&t==="dark")m.setAttribute("content","#0d1418");})();
+  var m=document.querySelector('meta[name="theme-color"]');if(m&&t==="dark")m.setAttribute("content","#0d1418");if(m&&t==="nacht")m.setAttribute("content","#161A36");})();
 </script>
 
 <div class="wrap">
@@ -1181,7 +1192,7 @@ function showSettings(){
       ${bgImage()?`<img src="${bgImage()}" alt="" style="width:100%;max-height:110px;object-fit:cover;border-radius:10px">`:""}
       <div class="rw-btns"><button id="bgPick">${bgImage()?"Anderes Bild wählen":"Bild wählen"}</button>${bgImage()?'<button id="bgDel">Entfernen</button>':""}</div>
       <input type="file" id="bgIn" accept="image/*" hidden><p class="hint" style="margin:0">Zum Beispiel ein Familienfoto. Gilt nur für dieses Handy.</p></div>
-    <div class="seg" style="--n:3">${[["dark","🌙 Dunkel"],["light","☀️ Hell"],["auto","📱 Wie Handy"]].map(([k,n])=>`<button class="typ" data-theme-set="${k}" aria-pressed="${themeNow()===k}">${n}</button>`).join("")}</div>
+    <div class="seg" style="--n:2">${[["nacht","✨ Sternennacht"],["dark","🌙 Dunkel"],["light","☀️ Hell"],["auto","📱 Wie Handy"]].map(([k,n])=>`<button class="typ" data-theme-set="${k}" aria-pressed="${themeNow()===k}">${n}</button>`).join("")}</div>
     <h4 class="sub">📱 Sperrbildschirm</h4>
     <button class="btn ghost" id="setImg">🖼 Bild mit den heutigen Terminen erstellen</button>
     <h4 class="sub">💾 Sicherungen</h4>
@@ -2987,7 +2998,7 @@ function showKidSettings(){
     ${isStandalone()?"":`<button class="btn" id="installSet">📲 Als App installieren</button>`}
     <h4 class="sub">🎨 Darstellung</h4>
     ${langSelect()}
-    <div class="seg" style="--n:3">${[["dark","🌙 Dunkel"],["light","☀️ Hell"],["auto","📱 Wie Handy"]].map(([k,n])=>`<button class="typ" data-theme-set="${k}" aria-pressed="${themeNow()===k}">${n}</button>`).join("")}</div>
+    <div class="seg" style="--n:2">${[["nacht","✨ Sternennacht"],["dark","🌙 Dunkel"],["light","☀️ Hell"],["auto","📱 Wie Handy"]].map(([k,n])=>`<button class="typ" data-theme-set="${k}" aria-pressed="${themeNow()===k}">${n}</button>`).join("")}</div>
     ${TTS_OK?`<div class="rw"><label class="pick" style="justify-content:space-between"><span>🔊 Beim Abhaken laut loben</span><input type="checkbox" id="optTts" ${ttsAuto()?"checked":""}></label></div>`:""}
     ${pbgBox()}
     <button class="btn ghost" id="knAgain" style="width:100%">🎉 So funktionieren die Sterne</button>
@@ -3064,7 +3075,7 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="v151";
+const APP_VER="v152";
 const IS_MAIN_SITE=false;
 function supDB(){
   if(FS)return FS;
@@ -3429,7 +3440,7 @@ function showReaderSettings(){
     <button class="btn ghost" id="rIdea">💡 Ideen-Wand</button>
     <h4 class="sub">🎨 Darstellung</h4>
     ${langSelect()}
-    <div class="seg" style="--n:3">${[["dark","🌙 Dunkel"],["light","☀️ Hell"],["auto","📱 Wie Handy"]].map(([k,n])=>`<button class="typ" data-theme-set="${k}" aria-pressed="${themeNow()===k}">${n}</button>`).join("")}</div>
+    <div class="seg" style="--n:2">${[["nacht","✨ Sternennacht"],["dark","🌙 Dunkel"],["light","☀️ Hell"],["auto","📱 Wie Handy"]].map(([k,n])=>`<button class="typ" data-theme-set="${k}" aria-pressed="${themeNow()===k}">${n}</button>`).join("")}</div>
     <div class="rw">
       <label class="pick" style="justify-content:space-between"><span>Kompakt-Modus (mehr auf einen Blick)</span><input type="checkbox" id="optCompact" ${prefOn("compact")?"checked":""}></label>
       <label class="pick" style="justify-content:space-between"><span>Leere Tage in der Woche schmal anzeigen</span><input type="checkbox" id="optFold" ${prefOn("fold")?"checked":""}></label>
@@ -3680,7 +3691,7 @@ function shrinkBg(file){
 function themeNow(){try{return localStorage.getItem("fk-theme")||"dark"}catch(e){return "dark"}}
 function setTheme(t){try{localStorage.setItem("fk-theme",t)}catch(e){}
   if(t==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",t);
-  const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",t==="dark"?"#0d1418":"#15394b")}
+  const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",t==="nacht"?"#161A36":t==="dark"?"#0d1418":"#15394b")}
 /* ---------- Bilder über den Namen ---------- */
 function shrinkPhoto(file){
   return new Promise((ok,no)=>{const url=URL.createObjectURL(file);const img=new Image();
@@ -4931,6 +4942,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-03e",d:"2026-12-03",t:"✨ Design Sternennacht (Test)",items:["Neues Farbdesign „Sternennacht“ zum Ausprobieren: Einstellungen → Darstellung → ✨ Sternennacht.","Gilt nur auf dem eigenen Handy, zurück jederzeit mit 🌙 Dunkel."]},
   {v:"2026-12-03d",d:"2026-12-03",t:"🌱 Note: Ehrlichkeit, Serie, Wiedergutmachen",items:["🤝 +1 ⭐, wenn Johns eigene Note höchstens 1 von der bestätigten abweicht.","🔥 5 Tage pro Woche Note 3 oder besser = ein Extra-Dreh am Glücksrad.","💪 Nach einer 5 oder 6 holt eine 1 oder 2 am nächsten Tag die Hälfte des Abzugs zurück.","📝 Ab 18 Uhr erinnert ein Fenster einmal an die Tagesnote."]},
   {v:"2026-12-03c",d:"2026-12-03",t:"📝 John: eine Gesamtnote",items:["John gibt sich nur noch eine Gesamtnote. Die 5 Bilder erinnern ihn, woran er denken soll (antippen = vorlesen).","Die Eltern bewerten weiter die 5 Punkte einzeln."]},
   {v:"2026-12-03b",d:"2026-12-03",t:"🔒 Eltern-Bewertung ab 18 Uhr",items:["John kann seine Einschätzung jederzeit abschicken.","Eltern können die heutige Note erst ab 18 Uhr bewerten und bestätigen."]},
