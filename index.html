@@ -3075,7 +3075,11 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="v152";
+const APP_VER="V1";const APP_BUILD=153;
+/* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
+const VER_BUILD={"1":153};
+const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
+const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
 function supDB(){
   if(FS)return FS;
@@ -3255,7 +3259,7 @@ const FLAGS=[["foto","📷 Termin per Foto"],["sprache","🎤 Termin per Sprache
 async function admCtl(body){
   const c=CTL.steuerung||{};const aus=c.aus||{};const w=c.wartung||{};
   body.innerHTML=`<div class="rw"><b>🔄 Update erzwingen</b><p class="hint" style="margin:0">Aktuelle Version: <b>${APP_VER}</b>. Wer eine ältere Version als die Mindestversion hat, bekommt „Bitte neu laden“.</p>
-      <label class="f">Mindestversion (Zahl, z. B. ${parseInt(APP_VER.slice(1))})<input id="ctMin" type="number" inputmode="numeric" value="${esc(c.minVer||"")}"></label></div>
+      <label class="f">Mindestversion (z. B. ${APP_VER.slice(1)})<input id="ctMin" type="text" inputmode="decimal" value="${esc(c.minVer?buildZuVer(c.minVer).replace(/^V/,""):"")}"></label></div>
     <div class="rw"><b>🚧 Wartungshinweis</b><label class="f">Text (leer = aus)<textarea id="ctW" rows="2" maxlength="300">${esc(w.text||"")}</textarea></label>
       <div class="seg" style="--n:2"><button class="typ" data-wf="gelb" aria-pressed="${w.farbe!=="rot"}">🟡 Hinweis</button><button class="typ" data-wf="rot" aria-pressed="${w.farbe==="rot"}">🔴 Störung</button></div>
       <label class="f">Anzeigen bis (optional)<input type="date" id="ctWB" value="${esc(w.bis||"")}"></label></div>
@@ -3266,8 +3270,8 @@ async function admCtl(body){
   body.querySelectorAll("[data-wf]").forEach(b=>b.onclick=()=>{farbe=b.dataset.wf;body.querySelectorAll("[data-wf]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)))});
   document.getElementById("ctSave").onclick=async()=>{
     const mv=$v("ctMin"),wt=$v("ctW").slice(0,300),wb=$v("ctWB");const a={};body.querySelectorAll("[data-fl]").forEach(x=>{if(!x.checked)a[x.dataset.fl]=true});
-    if(mv&&+mv>parseInt(APP_VER.slice(1))){toast(`Höher als die aktuelle Version ${APP_VER} geht nicht`);return}
-    try{await FS.doc("info/steuerung").set({minVer:mv?String(+mv):"",wartung:wt?{text:wt,farbe,bis:wb||"",id:"w"+Date.now()}:{},aus:a,zeit:nowISO()},{mergeFields:["minVer","wartung","aus","zeit"]});toast("Gespeichert · gilt sofort für alle")}catch(e){toast("Hat nicht geklappt")}};
+    const mb=mv?verZuBuild(mv):0;if(mv&&!mb){toast("Version unbekannt – bitte z. B. "+APP_VER.slice(1)+" eingeben");return}if(mb>APP_BUILD){toast(`Höher als die aktuelle Version ${APP_VER} geht nicht`);return}
+    try{await FS.doc("info/steuerung").set({minVer:mb?String(mb):"",wartung:wt?{text:wt,farbe,bis:wb||"",id:"w"+Date.now()}:{},aus:a,zeit:nowISO()},{mergeFields:["minVer","wartung","aus","zeit"]});toast("Gespeichert · gilt sofort für alle")}catch(e){toast("Hat nicht geklappt")}};
 }
 const codeFrom=t=>{const m=String(t||"").match(/#join=([a-z2-9]{18,})/);const v=m?m[1]:String(t||"").trim().toLowerCase();return /^[a-z2-9]{18,}$/.test(v)?v:""};
 async function admBlock(body){
@@ -4849,7 +4853,7 @@ function renderAdminCards(){
   const host=document.getElementById("adminCards");if(!host)return;let h="";
   const st=CTL.steuerung||{};const reader=annReader();
   if(CTL.gesperrt)h+=`<section class="installbar acard alarm"><span class="ib-ico">🚫</span><span class="ib-t"><b>Dieser Kalender wurde gesperrt.</b>${CTL.gesperrt.grund?"<br>"+esc(CTL.gesperrt.grund):""}<br><span class="meta">Bei Fragen: Einstellungen → Support.</span></span><span></span></section>`;
-  if(st.minVer&&parseInt(APP_VER.slice(1))<+st.minVer)h+=`<section class="installbar acard alarm"><span class="ib-ico">🔄</span><span class="ib-t"><b>Bitte die App neu laden</b><br>Es gibt eine wichtige neue Version.<br><button class="btn" id="acReload">Jetzt neu laden</button></span><span></span></section>`;
+  if(st.minVer&&APP_BUILD<+st.minVer)h+=`<section class="installbar acard alarm"><span class="ib-ico">🔄</span><span class="ib-t"><b>Bitte die App neu laden</b><br>Es gibt eine wichtige neue Version.<br><button class="btn" id="acReload">Jetzt neu laden</button></span><span></span></section>`;
   const w=st.wartung||{};if(w.text&&(!w.bis||w.bis>=today)&&lsGet("fk-w-x")!==w.id)h+=`<section class="installbar acard ${w.farbe==="rot"?"alarm":"warn"}"><span class="ib-ico">${w.farbe==="rot"?"🔴":"🚧"}</span><span class="ib-t">${esc(w.text)}</span>${w.farbe==="rot"?"<span></span>":'<button class="ib-x" data-acx="fk-w-x" data-acid="'+esc(w.id||"")+'" aria-label="Schließen">✕</button>'}</section>`;
   const f=CTL.fam;if(f&&f.text&&!reader&&(!f.bis||f.bis>=today)&&lsGet("fk-fam-x")!==f.id)h+=`<section class="installbar acard"><span class="ib-ico">📬</span><span class="ib-t"><b>Nachricht vom Entwickler an euren Kalender</b><br>${esc(f.text)}</span><button class="ib-x" data-acx="fk-fam-x" data-acid="${esc(f.id)}" aria-label="Schließen">✕</button></section>`;
   if(REPLY)h+=`<section class="installbar acard"><span class="ib-ico">💬</span><span class="ib-t"><b>Antwort vom Entwickler</b><div class="quote">Du: ${esc(String(REPLY.text||"").slice(0,140))}${String(REPLY.text||"").length>140?"…":""}</div>${esc(REPLY.antwort)}</span><button class="ib-x" id="acReplyX" aria-label="Gelesen">✕</button></section>`;
@@ -4942,6 +4946,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-03f",d:"2026-12-03",t:"🔢 Neue Versionsnummern",items:["Die App heißt jetzt Version V1. Die nächsten Updates heißen V1.1, V1.2 und so weiter.","Alles bisher Eingebaute bleibt unverändert."]},
   {v:"2026-12-03e",d:"2026-12-03",t:"✨ Design Sternennacht (Test)",items:["Neues Farbdesign „Sternennacht“ zum Ausprobieren: Einstellungen → Darstellung → ✨ Sternennacht.","Gilt nur auf dem eigenen Handy, zurück jederzeit mit 🌙 Dunkel."]},
   {v:"2026-12-03d",d:"2026-12-03",t:"🌱 Note: Ehrlichkeit, Serie, Wiedergutmachen",items:["🤝 +1 ⭐, wenn Johns eigene Note höchstens 1 von der bestätigten abweicht.","🔥 5 Tage pro Woche Note 3 oder besser = ein Extra-Dreh am Glücksrad.","💪 Nach einer 5 oder 6 holt eine 1 oder 2 am nächsten Tag die Hälfte des Abzugs zurück.","📝 Ab 18 Uhr erinnert ein Fenster einmal an die Tagesnote."]},
   {v:"2026-12-03c",d:"2026-12-03",t:"📝 John: eine Gesamtnote",items:["John gibt sich nur noch eine Gesamtnote. Die 5 Bilder erinnern ihn, woran er denken soll (antippen = vorlesen).","Die Eltern bewerten weiter die 5 Punkte einzeln."]},
