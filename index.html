@@ -1993,7 +1993,6 @@ let VH_AB=18,vhTimer=0;
 const vhAbend=()=>new Date().getHours()>=VH_AB;
 function vhWecker(){if(vhTimer||vhAbend())return;const z=new Date();z.setHours(VH_AB,0,5,0);vhTimer=setTimeout(()=>{vhTimer=0;render()},Math.max(1000,z-new Date()))}
 function verhKidHTML(){if(!KID)return"";const v=verhVon(KID,today),k=v&&v.krit,kn=kritNote(k);
-  if(!vhAbend()&&!(v&&v.selbst))return `<div class="verh verhzu"><div class="umfkopf"><span>🔒 📝 Deine Tagesnote gibt es ab <b>18 Uhr</b>.</span><button class="umfhoer klein" id="vhHoer" aria-label="Vorlesen">🔊</button></div></div>`;
   return `<div class="verh"><div class="umfkopf"><b>📝 Wie war dein Verhalten heute?</b><button class="umfhoer klein" id="vhHoer" aria-label="Vorlesen">🔊</button></div>
     ${v&&v.bestaetigt?`<p style="margin:4px 0"><b>Note ${v.note} ${NOTEN[v.note-1][1]}</b> · bestätigt: <b>${noteSt(v.note)}</b>${v.selbst&&v.selbst!==v.note?`<br><span class="meta">Du hattest dir eine ${v.selbst} gegeben.</span>`:""}</p>`
     :v&&v.selbst?`<p class="meta" style="margin:4px 0">${KRIT.map(([id,ic])=>ic+" "+(k&&k[id]==="frei"?"➖":(k&&k[id])||"❔")).join(" · ")}</p>
@@ -2003,10 +2002,10 @@ function verhKidHTML(){if(!KID)return"";const v=verhVon(KID,today),k=v&&v.krit,k
     <button class="btn vhsend" id="vhSend" ${kritFertig(k)?"":"disabled"}>${kritFertig(k)?`✅ Note ${kn} abschicken`:`Noch ${KRIT.filter(([id])=>!kritOk(k&&k[id])).length} Bild${KRIT.filter(([id])=>!kritOk(k&&k[id])).length===1?"":"er"} offen`}</button>
     <p class="hint" style="margin:6px 0 0">Sei ehrlich! 🙂</p>`}
     <details class="mehrk" data-vhwd ${vhWoOpen?"open":""}><summary>📅 Meine Woche</summary>${verhWocheHTML(KID,true)}</details></div>`}
-function wireVerhKid(){vhWecker();const h=document.getElementById("vhHoer");if(h)h.onclick=()=>{const v=verhVon(KID,today);if(!vhAbend()&&!(v&&v.selbst)){speak("Deine Tagesnote kannst du heute Abend ab 18 Uhr machen. Bis dahin: gut benehmen!");return}speak(v&&v.bestaetigt?`Deine Note heute ist eine ${v.note}. Das gibt ${noteWert(v.note)>0?noteWert(v.note)+" Sterne dazu":(-noteWert(v.note))+" Sterne Abzug"}.`:"Wie war dein Verhalten heute? Gib jedem Bild eine Note von 1 bis 6. Ohr: Hast du auf Mama gehört? Arm: Aufgaben selbst gemacht? Bett: Bettfertig ohne Erinnern? Brotdose: allein gemacht? Dusche: ohne Erinnern geduscht? Der Strich heißt: heute nicht dran. Die App rechnet dann deine Note aus. Eins gibt 5 Sterne. Zwei gibt 3 Sterne. Drei gibt 1 Stern. Vier kostet 2 Sterne. Fünf kostet 3 Sterne. Sechs kostet 4 Sterne.")};
+function wireVerhKid(){const h=document.getElementById("vhHoer");if(h)h.onclick=()=>{const v=verhVon(KID,today);speak(v&&v.bestaetigt?`Deine Note heute ist eine ${v.note}. Das gibt ${noteWert(v.note)>0?noteWert(v.note)+" Sterne dazu":(-noteWert(v.note))+" Sterne Abzug"}.`:"Wie war dein Verhalten heute? Gib jedem Bild eine Note von 1 bis 6. Ohr: Hast du auf Mama gehört? Arm: Aufgaben selbst gemacht? Bett: Bettfertig ohne Erinnern? Brotdose: allein gemacht? Dusche: ohne Erinnern geduscht? Der Strich heißt: heute nicht dran. Die App rechnet dann deine Note aus. Eins gibt 5 Sterne. Zwei gibt 3 Sterne. Drei gibt 1 Stern. Vier kostet 2 Sterne. Fünf kostet 3 Sterne. Sechs kostet 4 Sterne.")};
   document.querySelectorAll("[data-vhk]").forEach(b=>b.onclick=async()=>{const id=b.dataset.vhk,n=b.dataset.n,kr=KRIT.find(x=>x[0]===id);
     if(n==="hoer"){speak(kr[3]);return}
-    const alt=verhVon(KID,today);if(!vhAbend()||alt&&(alt.bestaetigt||alt.selbst))return;const k={...(alt&&alt.krit||{})};k[id]=n==="frei"?"frei":+n;
+    const alt=verhVon(KID,today);if(alt&&(alt.bestaetigt||alt.selbst))return;const k={...(alt&&alt.krit||{})};k[id]=n==="frei"?"frei":+n;
     await store.set(`vh-${KID}-${today}`,{typ:"erledigt",aufgabe:"verhalten",person:KID,sterne:0,datum:today,titel:"📝 Verhaltensnote",krit:k,offen:true});
     let t=kr[2]+": "+(n==="frei"?"heute nicht dran":"Note "+n)+".";if(kritFertig(k))t+=` Alles getippt! Deine Note ist eine ${kritNote(k)}. Drück jetzt auf abschicken.`;
     speak(t);render()});
@@ -3036,7 +3035,7 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="v147";
+const APP_VER="v148";
 const IS_MAIN_SITE=false;
 function supDB(){
   if(FS)return FS;
@@ -4903,7 +4902,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
-  {v:"2026-12-03a",d:"2026-12-03",t:"🔒 Tagesnote ab 18 Uhr",items:["Die Verhaltensnote für heute kann erst ab 18 Uhr abgegeben und bestätigt werden.","Vorher sieht John nur: „Deine Tagesnote gibt es ab 18 Uhr“."]},
+  {v:"2026-12-03b",d:"2026-12-03",t:"🔒 Eltern-Bewertung ab 18 Uhr",items:["John kann seine Einschätzung jederzeit abschicken.","Eltern können die heutige Note erst ab 18 Uhr bewerten und bestätigen."]},
   {v:"2026-12-02h",d:"2026-12-02",t:"✏️ Noten nachträglich ändern",items:["In der Wochenübersicht einen Tag antippen: Die 5 Punkte und die Note dieses Tages lassen sich nachträglich ändern und neu bestätigen."]},
   {v:"2026-12-02g",d:"2026-12-02",t:"📅 Übersicht eingeklappt",items:["Die Wochenübersicht der Noten ist jetzt zugeklappt und öffnet sich beim Antippen."]},
   {v:"2026-12-02f",d:"2026-12-02",t:"📅 Wochenübersicht Noten",items:["Eltern: Änderungen werden erst mit „✅ Note bestätigen“ gebucht.","Wochenübersicht: Selbsteinschätzung, bestätigte Note, Sterne und die 5 Punkte pro Tag. Mit ◀ ▶ frühere Wochen ansehen.","John sieht „📅 Meine Woche“ mit seinen Noten."]},
