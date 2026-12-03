@@ -2195,7 +2195,11 @@ function wireBonus(){
 const ELT=()=>String((typeof FAMCONF!=="undefined"&&FAMCONF&&FAMCONF.eltern)||"Mama oder Papa").trim()||"Mama oder Papa";
 const eltTxt=t=>String(t).replace(/Mama oder Papa/g,ELT());
 const KID_NEWS=[
-  {id:"k27",ic:"📝",t:"Deine Tagesnote",x:"Neu: Gib dir jeden Tag eine Note für dein Verhalten, von 1 bis 6. Denk dabei an: Hast du auf Mama gehört? Aufgaben selbst gemacht? Bett, Brotdose und Duschen ohne Erinnern? Eins gibt 5 Sterne. Sechs kostet 4 Sterne. Die Erwachsenen schauen es sich am Abend an."},
+  {id:"k28",ic:"📝",t:"Deine Tagesnote",x:"Gib dir jeden Tag eine Note von 1 bis 6. Wie hast du dich heute verhalten? Tipp die Note an und drück auf Abschicken. Am Abend schauen Mama oder Papa sie sich an."},
+  {id:"k29",ic:"🤝",t:"Ehrlich sein lohnt sich",x:"Ist deine Note fast gleich wie die von Mama oder Papa? Dann bekommst du 1 Stern extra. Auch an schlechten Tagen!"},
+  {id:"k30",ic:"🔥",t:"Gute Tage sammeln",x:"Eine 1, 2 oder 3 ist ein guter Tag. Schaffst du 5 gute Tage in einer Woche, darfst du extra am Glücksrad drehen."},
+  {id:"k31",ic:"💪",t:"Neue Chance",x:"Hattest du eine 5 oder 6? Dann hol dir am nächsten Tag mit einer 1 oder 2 die Hälfte der Sterne zurück."},
+  {id:"k32",ic:"⏰",t:"Erinnerung am Abend",x:"Ab 18 Uhr erinnert dich die App an deine Tagesnote, wenn du sie noch nicht gemacht hast."},
   {id:"k26",ic:"✍️",t:"Neue Deutsch-Aufgaben",x:"Im Deutsch-Detektiv gibt es jetzt zwei neue Aufgaben: Du hörst ein Wort und schreibst es selbst. Oder ein Buchstabe fehlt und du setzt ihn ein. Mit dem Lautsprecher kannst du das Wort nochmal hören."},
   {id:"k25",ic:"📌",t:"Pflicht-Aufgaben zählen",x:"Ab jetzt gilt: Wenn eine Pflicht-Aufgabe am Tag offen bleibt, wird 1 Stern abgezogen. Die Tabletten musst du samstags nicht nehmen. An freien Tagen, zum Beispiel bei Ausflügen, musst du nichts machen."},
   {id:"k24",ic:"💶",t:"Echtes Geld beim Geld-Profi",x:"Wenn du beim Geld-Profi alle 10 Aufgaben richtig hast, sammelst du 5 Cent. Am letzten Tag im Monat darfst du entscheiden: sparen oder bar auszahlen lassen. Das ist echtes Geld für dich!"},
@@ -2228,9 +2232,12 @@ function showKidNews(force){
   const neu=KID_NEWS.filter(n=>passt(n)&&(force||!seen.includes(n.id)));if(!neu.length)return;
   if(document.querySelector("#sheetHost .sheet"))return setTimeout(()=>showKidNews(force),3000);
   kidNewsShown=true;
-  sheet(`🎉 Neu für dich, ${esc(PNAME[KID]||"")}!`,`<div class="kidnews">${neu.map(n=>`<div class="kn"><span class="kni">${n.ic}</span><div><b>${esc(n.t)}</b><br>${esc(eltTxt(n.x))}</div></div>`).join("")}</div>
-    <div class="actions">${TTS_OK?`<button class="btn ghost" id="knSay">🔊 Vorlesen</button>`:""}<button class="btn" id="knOk">👍 Alles klar!</button></div>`);
-  const ks=document.getElementById("knSay");if(ks)ks.onclick=()=>speak(neu.map(n=>n.t+". "+eltTxt(n.x)).join(" "));
+  sheet(`🎉 Neu für dich, ${esc(PNAME[KID]||"")}!`,`<div class="kidnews">${neu.map((n,i)=>`<div class="kn"><span class="kni">${n.ic}</span><div><b>${esc(n.t)}</b><br>${esc(eltTxt(n.x))}</div>${TTS_OK?`<button class="umfhoer klein" data-knsay="${i}" aria-label="Vorlesen">🔊</button>`:""}</div>`).join("")}</div>
+    <div class="actions">${TTS_OK?`<button class="btn ghost" id="knSay">🔊 Alles vorlesen</button>`:""}<button class="btn" id="knOk">👍 Alles klar!</button></div>`);
+  const alles=()=>speak(ohneEmoji((neu.length>1?`Es gibt ${neu.length} neue Sachen für dich. `:"")+neu.map(n=>n.t+". "+eltTxt(n.x)).join(" ")));
+  const ks=document.getElementById("knSay");if(ks)ks.onclick=alles;
+  document.querySelectorAll("[data-knsay]").forEach(b=>b.onclick=()=>{const n=neu[+b.dataset.knsay];speak(ohneEmoji(n.t+". "+eltTxt(n.x)))});
+  if(TTS_OK&&ttsAuto())setTimeout(alles,400);
   document.getElementById("knOk").onclick=()=>{try{speechSynthesis.cancel()}catch(e){}try{localStorage.setItem("fk-kidnews",JSON.stringify([...new Set([...seen,...neu.map(n=>n.id)])]))}catch(e){}closeSheet();view="sterne";render()};
 }
 /* ---------- Halbe Sterne ---------- */
@@ -3057,7 +3064,7 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="v150";
+const APP_VER="v151";
 const IS_MAIN_SITE=false;
 function supDB(){
   if(FS)return FS;
