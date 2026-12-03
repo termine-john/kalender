@@ -996,7 +996,7 @@ function setCfg(c){try{localStorage.setItem(CFG_KEY,JSON.stringify(c))}catch(e){
 const b64e=s=>btoa(unescape(encodeURIComponent(s))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const b64d=s=>decodeURIComponent(escape(atob(s.replace(/-/g,"+").replace(/_/g,"/"))));
 /* App Check (Schutz vor fremden Zugriffen): Site-Key von reCAPTCHA v3, leer = aus */
-const APPCHECK_KEY="";
+const APPCHECK_KEY="6LfgkT4uAAAAAMFxcaur8FFI0uLKwbQaNTarbHl2";
 function fbApp(conf){if(firebase.apps.length)return firebase.app();const app=firebase.initializeApp(conf);
   if(APPCHECK_KEY&&firebase.appCheck){try{firebase.appCheck(app).activate(new firebase.appCheck.ReCaptchaV3Provider(APPCHECK_KEY),true)}catch(e){console.warn("AppCheck",e)}}return app}
 function inviteLink(c){return location.origin+location.pathname+"#join="+c.code}
@@ -3087,9 +3087,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.2";const APP_BUILD=155;
+const APP_VER="V1.3";const APP_BUILD=156;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -4992,6 +4992,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-03i",d:"2026-12-03",t:"🛡️ App Check aktiv",items:["Die App weist sich jetzt gegenüber der Datenbank als echt aus (Google reCAPTCHA v3, unsichtbar, keine Rätsel)."]},
   {v:"2026-12-03h",d:"2026-12-03",t:"🔒 Mehr Sicherheit",items:["Termine können nur noch eingetragene Geräte lesen, nicht mehr jeder mit dem Familiencode.","Einladungslinks gelten nur noch 2 Tage.","Hinweis, wenn ein neues Gerät der Familie beitritt – mit „Kenne ich“ oder „Entfernen“.","Wünsche auf Lese-Links: beantwortete Wünsche kann nur noch die Familie löschen.","Vorbereitet: App Check (Schutz vor fremden Zugriffen)."]},
   {v:"2026-12-03g",d:"2026-12-03",t:"👀 Lese-Links: zuletzt geöffnet",items:["Bei jedem Nur-Lese-Link steht jetzt, wann er zuletzt geöffnet wurde und wie oft insgesamt.","Gespeichert wird nur der Zeitpunkt (höchstens einmal pro halbe Stunde), kein Gerät und kein Ort."]},
   {v:"2026-12-03f",d:"2026-12-03",t:"🔢 Neue Versionsnummern",items:["Die App heißt jetzt Version V1. Die nächsten Updates heißen V1.1, V1.2 und so weiter.","Alles bisher Eingebaute bleibt unverändert."]},
