@@ -1748,7 +1748,7 @@ function renderStars(){
   document.getElementById("histBtn").onclick=()=>showHistory(KID||"");wireSpiele();if(KID){wireUmfragen();wireGeldWahl();wireVerhKid()}else wireVerhEltern();wireVerhWoche();wireAbzug();wireBonus();wireLimit();wireHilfen();wireGeld();
   document.querySelectorAll("[data-rad]").forEach(b=>b.onclick=()=>radDrehen(b.dataset.rad));
   document.querySelectorAll("[data-abzshow]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();showAbz(b.dataset.abzshow)});
-  if(KID){setTimeout(neueAbz,900);setTimeout(minusPopup,2000);setTimeout(plusPopup,2600);setTimeout(vhPopup,3200)}
+  if(KID){setTimeout(neueAbz,900);setTimeout(minusPopup,2000);setTimeout(plusPopup,2600);setTimeout(vhPopup,3200);setTimeout(radAuto,1500)}
   {const tb=document.getElementById("ttsBtn");if(tb)tb.onclick=()=>{if(speechSynthesis.speaking){speechSynthesis.cancel();return}readTasks()}}
   document.getElementById("tAdd").onclick=()=>openTaskSheet(null);
   document.getElementById("rAdd").onclick=()=>openRewardSheet(null);
@@ -2971,6 +2971,12 @@ function radHTML(){
   const P=KID?[[KID,PNAME[KID]]]:persons().filter(([k])=>tasks.some(t=>t.person===k));if(!P.length)return "";
   return `<h3 class="sec">🎡 Glücksrad</h3>${P.map(([k,n])=>{const r=radInfo(k);return r.ok?`<button class="btn radbtn" data-rad="${k}">🎡 ${KID?"Glücksrad drehen!":`${esc(n)} darf am Glücksrad drehen`}</button>`:(r.txt?`<p class="hint">${KID?"":`<b>${esc(n)}:</b> `}${r.txt}</p>`:"")}).join("")}`;
 }
+let radAutoVers=0;
+function radAuto(){if(!KID||VORSCHAU)return;let ss="";try{ss=sessionStorage.getItem("fk-radauto")||""}catch(e){}
+  const r=radInfo(KID);if(!r.ok||ss===r.wk+"|"+today)return;
+  if(!DATA_READY||document.querySelector("#sheetHost .sheet")){if(++radAutoVers<20)setTimeout(radAuto,2500);return}
+  try{sessionStorage.setItem("fk-radauto",r.wk+"|"+today)}catch(e){}
+  radDrehen(KID);if(ttsAuto())speak("Super! Du hast genug Sterne gesammelt. Du darfst jetzt am Glücksrad drehen!")}
 function radDrehen(p){
   const r=radInfo(p);if(!r.ok){toast(r.txt);return}
   const seg=360/RAD.length,grad=RAD.map((x,i)=>`${x[2]} ${i*seg}deg ${(i+1)*seg}deg`).join(",");
@@ -2979,7 +2985,7 @@ function radDrehen(p){
   document.getElementById("radGo").onclick=async()=>{const b=document.getElementById("radGo");b.disabled=true;
     const i=Math.floor(Math.random()*RAD.length),x=RAD[i],ziel=360*6+(360-(i*seg+seg/2));
     const R=document.getElementById("radR");R.style.transition="transform 4.2s cubic-bezier(.12,.75,.15,1)";R.style.transform=`rotate(${ziel}deg)`;
-    const radSt=capSterne(p,today,"sonder",x[1]);await store.add({typ:"erledigt",aufgabe:"rad",person:p,sterne:radSt,datum:today,woche:r.wk,titel:`🎡 Glücksrad: ${x[0]}`});
+    const radSt=capSterne(p,today,"sonder",x[1]);await store.add({typ:"erledigt",aufgabe:"rad",person:p,sterne:radSt,datum:today,woche:r.wk,titel:`🎡 Glücksrad: ${x[0]}`,...(KID?{offen:true}:{})});
     setTimeout(()=>{const t=document.getElementById("radTxt");if(!t)return;confetti();
       t.innerHTML=`<b style="font-size:1.3rem">${esc(x[0])}</b><br>${KID?(x[1]?"Die Sterne bekommst du, sobald "+ELT()+" bestätigt haben.":"Zeig das "+ELT()+", die lösen es für dich ein!"):"Steht jetzt im Verlauf."}`;
       b.textContent="👍 Fertig";b.disabled=false;b.onclick=()=>{closeSheet();render()};if(KID&&ttsAuto())speak(`Du hast gewonnen: ${x[0].replace("⭐","Sterne")}`)},4400)};
@@ -3102,9 +3108,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.7";const APP_BUILD=160;
+const APP_VER="V1.8";const APP_BUILD=161;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -5007,6 +5013,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-06d",d:"2026-12-06",t:"🎡 Glücksrad öffnet sich von selbst",items:["Hat John genug Sterne für das Glücksrad, öffnet es sich beim Start der App automatisch.","Behoben: Drehen auf dem Kinder-Handy wurde von der Datenbank abgelehnt."]},
   {v:"2026-12-06c",d:"2026-12-06",t:"🎡 Glücksrad schneller frei",items:["Für das Glücksrad zählen jetzt auch erledigte Aufgaben, die noch auf die Bestätigung der Eltern warten."]},
   {v:"2026-12-06b",d:"2026-12-06",t:"🎡 Glücksrad auch in Pausen",items:["Hat John in der Woche genug Sterne gesammelt, darf er am Wochenende drehen – auch wenn er woanders ist oder das Sterne-System pausiert."]},
   {v:"2026-12-06a",d:"2026-12-06",t:"🛒 Einkaufsliste leuchtet",items:["Steht etwas Offenes auf der Einkaufsliste, leuchtet beim Öffnen der App der Reiter „Familie“ gelb auf, mit 🛒 und der Anzahl.","In „Familie“ ist die Einkaufsliste dann gelb umrandet, bis alles abgehakt ist."]},
