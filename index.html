@@ -252,7 +252,15 @@ body.ro .cell{cursor:default}
 .mrow .seg .typ{padding:6px 0;font-size:16px}
 .mdel{border:1px solid var(--line);background:transparent;border-radius:10px;width:36px;height:36px;color:inherit}
 html.kidmode #tAdd,html.kidmode #rAdd,html.kidmode #kpBtn,html.kidmode [data-rwedit],html.kidmode #wishes,html.kidmode #invBox{display:none!important}
-.tabs button.hasbadge{position:relative}.tabs button.hasbadge::after{content:"";position:absolute;top:4px;right:6px;width:9px;height:9px;border-radius:50%;background:#ff4d6d;box-shadow:0 0 0 2px var(--surface)}
+.tabs button.hasbadge{position:relative}
+.tabs [data-view="familie"].ekan{position:relative;box-shadow:inset 0 0 0 2px #f5b301;border-radius:12px}
+.tabs [data-view="familie"].ekan:not(.hasbadge)::after{content:attr(data-ek);position:absolute;top:-6px;right:-2px;font-size:10px;font-weight:800;line-height:1;padding:3px 5px;border-radius:9px;background:#f5b301;color:#1a1400;box-shadow:0 0 0 2px var(--surface);white-space:nowrap}
+.tabs [data-view="familie"].ekpuls{animation:ekglow 1.4s ease-in-out 5}
+@keyframes ekglow{0%,100%{box-shadow:inset 0 0 0 2px #f5b301,0 0 0 0 rgba(245,179,1,0)}50%{box-shadow:inset 0 0 0 2px #f5b301,0 0 18px 6px rgba(245,179,1,.65)}}
+.famsec.ekoffen{border-radius:16px;box-shadow:0 0 0 2px rgba(245,179,1,.55)}
+.famsec.ekleucht{animation:ekglow2 1.4s ease-in-out 4}
+@keyframes ekglow2{0%,100%{box-shadow:0 0 0 2px rgba(245,179,1,.55)}50%{box-shadow:0 0 0 3px #f5b301,0 0 22px 6px rgba(245,179,1,.55)}}
+@media (prefers-reduced-motion:reduce){.tabs [data-view="familie"].ekpuls,.famsec.ekleucht{animation:none}}.tabs button.hasbadge::after{content:"";position:absolute;top:4px;right:6px;width:9px;height:9px;border-radius:50%;background:#ff4d6d;box-shadow:0 0 0 2px var(--surface)}
 .spiel .sphead{display:flex;justify-content:space-between;font-size:13px;opacity:.8}.spiel .pbar{height:10px;border-radius:99px;background:rgba(127,127,127,.2);overflow:hidden;margin:8px 0 14px}.spiel .pbar i{display:block;height:100%;border-radius:99px;transition:width .1s linear}
 .spq{font-size:clamp(1.6rem,8vw,2.4rem);font-weight:800;text-align:center;margin:6px 0 10px;line-height:1.2}
 .spin{font-size:2rem;font-weight:800;text-align:center;border:2px solid var(--line);border-radius:14px;padding:6px;margin:0 auto 10px;max-width:180px;min-height:1.5em;background:var(--surface)}
@@ -948,7 +956,7 @@ function splitData(all){
   einkauf=all.filter(e=>e.typ==="einkauf");essen=all.filter(e=>e.typ==="essen");infos=all.filter(e=>e.typ==="info");
   setTimeout(umfPopup,1600);
   if(!KID&&!READONLY&&DATA_READY){clearTimeout(window.__abzT);window.__abzT=setTimeout(runAbzug,4000)}
-  {const ft=document.querySelector('.tabs [data-view="familie"]');if(ft)ft.classList.toggle("hasbadge",!KID&&umfNeu()>0)}
+  {const ft=document.querySelector('.tabs [data-view="familie"]');if(ft){ft.classList.toggle("hasbadge",!KID&&umfNeu()>0);ekLeucht(ft)}}
   const tb=document.querySelector('[data-view="sterne"]');if(tb)tb.classList.toggle("hasbadge",!KID&&ROLE!=="lesen"&&pendingCount()>0);
 }
 function pendingCount(){return taskLogs.filter(l=>l.offen&&!l.abgelehnt).length+redeems.filter(r=>r.offen).length}
@@ -2424,6 +2432,11 @@ function wireGeld(){
 }
 /* ================= Familie: Einkauf, Essen, Fahrten, Geburtstage, Infos, Export ================= */
 let einkauf=[],essen=[],infos=[];
+let ekPulsGemacht=false;
+function ekLeucht(ft){const n=KID?0:einkauf.filter(x=>!x.erledigt).length;ft.classList.toggle("ekan",n>0);ft.dataset.ek=n?"🛒"+n:"";
+  ft.setAttribute("aria-label",n?`Familie, ${n} Sachen auf der Einkaufsliste`:"Familie");
+  if(n&&!ekPulsGemacht){ekPulsGemacht=true;ft.classList.add("ekpuls");setTimeout(()=>ft.classList.remove("ekpuls"),7000)}}
+let ekSecGeleuchtet=false;
 const nackt=e=>{const{id,_privat,...o}=e;return o};
 const EK_KAT=[["obst","🥦","Obst & Gemüse",/apfel|äpfel|banane|birne|tomate|gurke|salat|kartoffel|zwiebel|möhre|karotte|paprika|obst|gemüse|zitrone|orange|traube|beere|pilz|knoblauch|brokkoli|zucchini/i],
   ["kuehl","🥛","Kühlregal",/milch|butter|käse|joghurt|quark|sahne|ei(er)?\b|eier|wurst|schinken|aufschnitt|frischkäse|margarine|hähnchen|hackfleisch|fleisch|fisch|tofu/i],
@@ -2444,7 +2457,8 @@ async function ekAdd(text){if(!store||READONLY)return;const teile=String(text||"
 function ekHTML(){
   const offen=einkauf.filter(x=>!x.erledigt),fertig=einkauf.filter(x=>x.erledigt);
   const grp=EK_KAT.map(([k,ic,n])=>{const xs=offen.filter(x=>(x.kat||ekKat(x.titel))===k);return xs.length?`<div class="ekgrp"><span class="meta">${ic} ${n}</span>${xs.map(x=>`<button class="ekitem" data-ek="${esc(x.id)}"><span class="ekbox"></span>${esc(x.titel)}</button>`).join("")}</div>`:""}).join("");
-  return `<section class="famsec"><h3 class="sec">🛒 Einkaufsliste${offen.length?` · ${offen.length}`:""}</h3>
+  const leucht=offen.length&&!ekSecGeleuchtet;if(leucht)ekSecGeleuchtet=true;
+  return `<section class="famsec${offen.length?" ekoffen":""}${leucht?" ekleucht":""}"><h3 class="sec">🛒 Einkaufsliste${offen.length?` · ${offen.length} offen`:""}</h3>
     ${READONLY?"":`<div class="ekadd"><input id="ekIn" placeholder="z. B. Milch, Brot, Eier" enterkeyhint="done"><button class="btn" id="ekGo">+</button></div>
     <div class="ekchips">${ekHaeufig().map(t=>`<button data-ekq="${esc(t)}">+ ${esc(t)}</button>`).join("")}</div>`}
     ${grp||'<p class="hint">Alles eingekauft. Schreib oben, was fehlt, oder tippe auf einen Vorschlag.</p>'}
@@ -3087,9 +3101,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.4";const APP_BUILD=157;
+const APP_VER="V1.5";const APP_BUILD=158;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -4992,6 +5006,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-06a",d:"2026-12-06",t:"🛒 Einkaufsliste leuchtet",items:["Steht etwas Offenes auf der Einkaufsliste, leuchtet beim Öffnen der App der Reiter „Familie“ gelb auf, mit 🛒 und der Anzahl.","In „Familie“ ist die Einkaufsliste dann gelb umrandet, bis alles abgehakt ist."]},
   {v:"2026-12-03j",d:"2026-12-03",t:"🛡️ App Check aktiv",items:["Die App weist sich jetzt gegenüber der Datenbank als echt aus (Google Fraud Defense / reCAPTCHA Enterprise, unsichtbar, keine Rätsel)."]},
   {v:"2026-12-03h",d:"2026-12-03",t:"🔒 Mehr Sicherheit",items:["Termine können nur noch eingetragene Geräte lesen, nicht mehr jeder mit dem Familiencode.","Einladungslinks gelten nur noch 2 Tage.","Hinweis, wenn ein neues Gerät der Familie beitritt – mit „Kenne ich“ oder „Entfernen“.","Wünsche auf Lese-Links: beantwortete Wünsche kann nur noch die Familie löschen.","Vorbereitet: App Check (Schutz vor fremden Zugriffen)."]},
   {v:"2026-12-03g",d:"2026-12-03",t:"👀 Lese-Links: zuletzt geöffnet",items:["Bei jedem Nur-Lese-Link steht jetzt, wann er zuletzt geöffnet wurde und wie oft insgesamt.","Gespeichert wird nur der Zeitpunkt (höchstens einmal pro halbe Stunde), kein Gerät und kein Ort."]},
