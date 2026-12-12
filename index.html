@@ -1119,7 +1119,7 @@ async function init(){
     else if(!snap.metadata.fromCache){clearTimeout(timer);setStatus(`${nr}alles übertragen ✓`)}
     else setStatus(`${nr}offline, zeigt gespeicherten Stand`);
     render();
-    if(!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites){try{sessionStorage.removeItem("fk-perm-retry")}catch(e){}setTimeout(neueGeraete,5000);scheduleMirror();autoBackup();setTimeout(maybeKidPack,4000);setTimeout(runAbzug,6000);setTimeout(runBonus,8000);setTimeout(showKidNews,2500);setTimeout(maybeEmpfehlen,20000)}
+    if(!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites){try{sessionStorage.removeItem("fk-perm-retry")}catch(e){}setTimeout(neueGeraete,5000);setTimeout(messdatenAufraeumen,15000);scheduleMirror();autoBackup();setTimeout(maybeKidPack,4000);setTimeout(runAbzug,6000);setTimeout(runBonus,8000);setTimeout(showKidNews,2500);setTimeout(maybeEmpfehlen,20000)}
   },err=>{clearTimeout(timer);
     if(err&&err.code==="permission-denied"){let n=0;try{n=+sessionStorage.getItem("fk-perm-retry")||0}catch(e){}
       if(n<1){try{sessionStorage.setItem("fk-perm-retry",String(n+1))}catch(e){}memberOK=null;ensureMember(cfg).then(ok=>{if(ok)location.reload();else setStatus("Kein Zugriff · Einladung abgelaufen oder Gerät entfernt")});return}
@@ -2838,6 +2838,16 @@ function spielStart(sp){
   document.getElementById("spX").onclick=closeSheet;
 }
 /* ---------- Selbstständigkeits-Check: schätzt, ob beim Lernspiel jemand geholfen hat ---------- */
+/* ---------- Löschfristen (DSGVO): Fehlerberichte 6 Monate, Support 12 Monate, Spiel-Messdaten 30 Tage ---------- */
+async function adminAufraeumen(){if(!IS_ADMIN||!FS)return;let last=0;try{last=+localStorage.getItem("fk-aufr")||0}catch(e){}if(Date.now()-last<24*3600e3)return;
+  try{localStorage.setItem("fk-aufr",String(Date.now()))}catch(e){}
+  const weg=async(col,monate)=>{const d=new Date();d.setMonth(d.getMonth()-monate);const grenze=d.toISOString();
+    for(let i=0;i<10;i++){const sn=await FS.collection(col).where("zeit","<",grenze).limit(200).get({source:"server"});if(!sn.size)break;const b=FS.batch();sn.docs.forEach(x=>b.delete(x.ref));await b.commit()}};
+  try{await weg("fehler",6)}catch(e){console.warn("aufr fehler",e)}try{await weg("support",12)}catch(e){console.warn("aufr support",e)}}
+let messAufr=false;
+async function messdatenAufraeumen(){if(messAufr||KID||ROLE!=="schreiben"||!store||store.mode!=="db"||!FS)return;messAufr=true;const c=getCfg();if(!c||!c.code)return;
+  const grenze=addDays(today,-30),alt=taskLogs.filter(l=>(l.hilfe!=null||l.hilfeGr)&&l.datum<grenze).slice(0,100);if(!alt.length)return;
+  const FV=firebase.firestore.FieldValue;for(const l of alt){try{await FS.doc(`familien/${c.code}/eintraege/${l.id}`).update({hilfe:FV.delete(),hilfeGr:FV.delete()})}catch(e){}}}
 function hilfeHist(sp,p){try{return JSON.parse(localStorage.getItem(`fk-hist-${sp}-${p}`)||"[]")}catch(e){return[]}}
 function hilfeScore(sp,stf,log,p){
   const gr=[];let sc=0;const okL=log.filter(x=>x.ok),n=log.length||1;
@@ -3192,9 +3202,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.12";const APP_BUILD=165;
+const APP_VER="V1.13";const APP_BUILD=166;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -3246,7 +3256,7 @@ async function checkAdmin(){
     let errSeen="";try{errSeen=localStorage.getItem("fk-err-seen")||""}catch(e){}
     let ne=0,ni=0;try{ne=(await FS.collection("fehler").where("zeit",">",errSeen).get({source:"server"})).size}catch(e){}
     try{ni=(await FS.collection("ideen").where("status","==","neu").get({source:"server"})).size}catch(e){}
-    SUP_NEW=sn.size+ne+ni;markGear();
+    SUP_NEW=sn.size+ne+ni;markGear();adminAufraeumen();
     const parts=[sn.size?`${sn.size} Nachricht${sn.size===1?"":"en"}`:"",ne?`${ne} Fehlerbericht${ne===1?"":"e"}`:"",ni?`${ni} neue Idee${ni===1?"":"n"}`:""].filter(Boolean);
     if(parts.length)toast("🛠 Neu im Admin-Bereich: "+parts.join(", "));
   }catch(e){IS_ADMIN=false;ADMIN_ERR=e&&e.code==="permission-denied"?"regeln":"offline"}
@@ -3403,6 +3413,7 @@ async function admBlock(body){
     if(!await askConfirm(`Kalender ${c.slice(0,4).toUpperCase()} sperren? Danach kann dort niemand mehr etwas sehen oder eintragen.`,"Sperren"))return;
     try{await FS.doc(`gesperrt/${c}`).set({grund:$v("bkG").slice(0,120),zeit:nowISO()});toast("Gesperrt");showAdmin("sperren")}catch(e){toast("Hat nicht geklappt")}};
   document.getElementById("bkDel").onclick=async()=>{const c=codeFrom($v("bkC"));if(!c){toast("Kein gültiger Link oder Code");return}
+    try{const g=await FS.doc(`gesperrt/${c}`).get({source:"server"});if(!g.exists){toast("Bitte den Kalender zuerst sperren – erst dann darf er gelöscht werden");return}}catch(e){toast("Gerade keine Verbindung");return}
     if(!await askConfirm(`ALLE Einträge von Kalender ${c.slice(0,4).toUpperCase()} endgültig löschen? Das lässt sich nicht rückgängig machen.`,"Endgültig löschen"))return;
     if(!await askConfirm("Bist du ganz sicher?","Ja, löschen"))return;
     try{let n=0;for(;;){const s2=await FS.collection(`familien/${c}/eintraege`).limit(300).get({source:"server"});if(!s2.size)break;const b=FS.batch();s2.docs.forEach(d=>b.delete(d.ref));await b.commit();n+=s2.size}toast(`${n} Einträge gelöscht`)}
@@ -5143,6 +5154,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-12c",d:"2026-12-12",t:"🛡️ Datenschutz 2.0",items:["Der Betreiber kann fremde Kalender nicht mehr lesen – nur noch nach einer Sperre wegen Missbrauch löschen.","Löschfristen laufen jetzt automatisch: Fehlerberichte nach 6 Monaten, Support-Nachrichten nach 12 Monaten, Messdaten der Lernspiele nach 30 Tagen.","Neue Datenschutzerklärung mit Kontakt-E-Mail, Kinderdaten und allen neuen Funktionen."]},
   {v:"2026-12-12b",d:"2026-12-12",t:"🔍 Selbstständigkeits-Check & Bestanden-Animation",items:["Bei jeder Lernspiel-Runde schätzt die App, ob das Kind allein gespielt hat: App verlassen, eingefügte Antworten, unmöglich schnelle Antworten, „vorgesagt“-Tippmuster und plötzliche Leistungssprünge.","Eltern sehen beim Bestätigen 🟢 wahrscheinlich allein · 🟡 unklar · 🔴 vermutlich mit Hilfe – mit Gründen. Das Kind sieht davon nichts, es gibt keinen automatischen Abzug.","🎉 Nach jeder bestandenen Runde: 10 Sekunden Feier-Animation mit dem eigenen Drachen (überspringbar)."]},
   {v:"2026-12-12a",d:"2026-12-12",t:"📅 Kalender: Wetter, Wochenvorschau & mehr",items:["🌤️ Wetter bei jedem Tag (Woche und Tag), mit Tipps am Vorabend wie „Regenjacke“. Ort in den Einstellungen änderbar.","📅 Sonntags ab 17 Uhr: Vorschau auf die nächste Woche, auch zum Vorlesen.","📋 Am Vorabend steht bei Terminen, was vorzubereiten ist (z. B. Versichertenkarte, Sporttasche).","⏱️ Tagesansicht: goldene Jetzt-Linie, laufender Termin leuchtet, vergangene werden blasser, aktualisiert sich jede Minute.","📲 Einzelne Termine direkt in den Handy-Kalender übernehmen, Kalender-Datei jetzt mit Erinnerungen.","⚠️ Überschneidungen werden in der Tagesansicht oben angezeigt."]},
   {v:"2026-12-10b",d:"2026-12-10",t:"🏠 Umgangstage für jede Familie",items:["Unter Sterne → Einstellungen lässt sich festlegen, welches Wort in einem Termin einen Umgangstag markiert (z. B. „Papa“, „Mama“ oder „Oma“).","Alle Texte passen sich an, z. B. „Heute bist du bei Mama“."]},
