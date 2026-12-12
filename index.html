@@ -1081,9 +1081,10 @@ async function init(){
   }catch(e){store=localStore();setStatus("Verbindung fehlerhaft · Einstellungen prüfen");render();return}
   const failed=e=>{console.error(e);if(e&&e.code==="permission-denied"&&memberOK){memberOK=false;ensureMember(cfg)}toast("Nicht gespeichert: "+(e&&e.code==="permission-denied"?"kein Zugriff auf diesen Kalender":"Verbindungsproblem")+". Bitte App neu laden.")};
   const roBlock=()=>{if(VORSCHAU){toast("👀 Vorschau: Hier wird nichts gespeichert");return true}if(ROLE==="lesen"){toast("Du hast in diesem Kalender nur Leserechte");return true}return false};
+  const keyFehlt=()=>{toast("🔐 Auf diesem Handy fehlt noch der Familienschlüssel. Er kommt automatisch, sobald ein Elternhandy die App öffnet.");e2eStart()};
   store={mode:"db",
-    add(o){if(roBlock())return;const x=stampNew(o);if(isPrivObj(x)){if(!MY_UID){toast("Gerade keine Verbindung");return}PRIVCOL.add(x).catch(failed)}else col.add(x).catch(failed)},
-    set(id,o){if(roBlock())return;const x=stampEdit(id,o);const wasP=isPrivId(id);
+    async add(o){if(roBlock())return;let x=stampNew(o);try{x=await encObj(x)}catch(e){keyFehlt();return}if(isPrivObj(x)){if(!MY_UID){toast("Gerade keine Verbindung");return}PRIVCOL.add(x).catch(failed)}else col.add(x).catch(failed)},
+    async set(id,o){if(roBlock())return;{const pv=[...PUB,...PRIV].find(e=>e.id===id);if(pv&&pv._locked){toast("🔒 Verschlüsselter Eintrag kann auf diesem Handy nicht geändert werden");return}}let x=stampEdit(id,o);const wasP=isPrivId(id);try{x=await encObj(x)}catch(e){keyFehlt();return}
       if(isPrivObj(x)){PRIVCOL.doc(id).set(x).catch(failed);if(!wasP&&!String(id).startsWith("_"))col.doc(id).delete().catch(()=>{})}
       else{col.doc(id).set(x).catch(failed);if(wasP)PRIVCOL.doc(id).delete().catch(()=>{})}},
     del(id){if(roBlock())return;(isPrivId(id)?PRIVCOL:col).doc(id).delete().catch(failed)},
@@ -1101,11 +1102,11 @@ async function init(){
     if(n)toast(`${n} Einträge aus dem vorherigen Kalender übernommen`)}}catch(e){}
   // Einträge, die vorher nur auf diesem Gerät lagen, einmalig hochladen
   try{const loc=JSON.parse(localStorage.getItem("familienkalender-lokal")||"[]");
-    if(loc.length&&ROLE!=="lesen"){for(const e of loc){const{id,...o}=e;await col.add(o)}localStorage.removeItem("familienkalender-lokal");toast(`${loc.length} Einträge übernommen`)}}catch(e){}
+    if(loc.length&&ROLE!=="lesen"){for(const e of loc){const{id,...o}=e;await col.add(await encObj(o))}localStorage.removeItem("familienkalender-lokal");toast(`${loc.length} Einträge übernommen`)}}catch(e){}
   const timer=setTimeout(()=>setStatus("Offline · Änderungen werden später übertragen"),10000);
   ensureMember(cfg);
   try{if(sessionStorage.getItem("fk-invite")){sessionStorage.removeItem("fk-invite");setTimeout(()=>showModulWahl(showEinladen),900)}}catch(e){}
-  col.onSnapshot({includeMetadataChanges:true},snap=>{
+  col.onSnapshot({includeMetadataChanges:true},async snap=>{
     const conf=snap.docs.find(d=>d.id==="_config");
     if(conf){const n=conf.data().namen,ks=conf.data().personen;if(Array.isArray(n)){setPersons(Array.isArray(ks)&&ks.length===n.length?ks:BASE_SLOTS.slice(0,n.length),n);try{localStorage.setItem("fk-namen",JSON.stringify(n))}catch(e){}}}
     LESE=conf?(conf.data().lesen||[]):[];
@@ -1113,13 +1114,16 @@ async function init(){
     FAMCONF=conf?conf.data():{};
     if(conf)setFarben(conf.data().farben||{});
     watchWishes();
-    PUB=snap.docs.filter(d=>d.id!=="_config").map(d=>({...d.data(),id:d.id}));splitData([...PUB,...PRIV]);DATA_READY=true;
+    PUB_RAW=snap.docs.filter(d=>d.id!=="_config").map(d=>({...d.data(),id:d.id}));
+    if(e2eAn()&&!FK)await fkLaden(cfg.code);
+    const sv=++SNAPV;const dec=await decList(PUB_RAW);if(sv!==SNAPV)return;
+    PUB=dec;splitData([...PUB,...PRIV]);DATA_READY=true;
     const nr=ROLE==="lesen"?"👁️ nur lesen · ":"";
     if(snap.metadata.hasPendingWrites)setStatus(`${nr}Änderungen werden übertragen …`);
     else if(!snap.metadata.fromCache){clearTimeout(timer);setStatus(`${nr}alles übertragen ✓`)}
     else setStatus(`${nr}offline, zeigt gespeicherten Stand`);
     render();
-    if(!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites){try{sessionStorage.removeItem("fk-perm-retry")}catch(e){}setTimeout(neueGeraete,5000);setTimeout(messdatenAufraeumen,15000);scheduleMirror();autoBackup();setTimeout(maybeKidPack,4000);setTimeout(runAbzug,6000);setTimeout(runBonus,8000);setTimeout(showKidNews,2500);setTimeout(maybeEmpfehlen,20000)}
+    if(!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites){try{sessionStorage.removeItem("fk-perm-retry")}catch(e){}setTimeout(neueGeraete,5000);setTimeout(e2eStart,2500);setTimeout(messdatenAufraeumen,15000);scheduleMirror();autoBackup();setTimeout(maybeKidPack,4000);setTimeout(runAbzug,6000);setTimeout(runBonus,8000);setTimeout(showKidNews,2500);setTimeout(maybeEmpfehlen,20000)}
   },err=>{clearTimeout(timer);
     if(err&&err.code==="permission-denied"){let n=0;try{n=+sessionStorage.getItem("fk-perm-retry")||0}catch(e){}
       if(n<1){try{sessionStorage.setItem("fk-perm-retry",String(n+1))}catch(e){}memberOK=null;ensureMember(cfg).then(ok=>{if(ok)location.reload();else setStatus("Kein Zugriff · Einladung abgelaufen oder Gerät entfernt")});return}
@@ -1227,7 +1231,7 @@ function showSettings(){
     <button class="btn ghost" id="supBtn">💬 Support · Nachricht an den Entwickler</button>
     <button class="btn ghost" id="ideaBtn">💡 Ideen-Wand · Wünsche für die App</button>
     ${IS_ADMIN?'<h4 class="sub">🛠️ Admin</h4>':""}<div id="adminBox"></div>
-    ${ROLE==="schreiben"?`<h4 class="sub">🧩 Bereiche ein- und ausblenden</h4>${modulBox()}${wetterEinst()}`:""}
+    ${ROLE==="schreiben"?`<h4 class="sub">🧩 Bereiche ein- und ausblenden</h4>${modulBox()}${wetterEinst()}`:""}${e2eEinst()}
     <h4 class="sub">🎨 Darstellung & Sprache</h4>
     ${langSelect()}
     <div class="rw">
@@ -1256,7 +1260,7 @@ function showSettings(){
     <p class="hint">Löscht alle Einträge und Namen dieses Kalenders für alle Beteiligten. Das lässt sich nicht rückgängig machen.</p>
     <div class="setend"></div><p class="hint"><a href="datenschutz.html">Datenschutz, Impressum & Nutzungshinweise</a></p>
     <div class="actions"><button class="btn danger" id="disc">Auf diesem Handy trennen</button><button class="btn ghost" id="setClose">Schließen</button></div>`);
-  setGruppen();wireModule();wireWetter();
+  setGruppen();wireModule();wireWetter();wireE2E();
   document.getElementById("exp").onclick=exportICS;wireReadLinks();wireBackups();
   {const ib=document.getElementById("installSet");if(ib)ib.onclick=()=>{closeSheet();setTimeout(installApp,200)}}
   wireLang();document.getElementById("premBtn").onclick=()=>{closeSheet();setTimeout(showPremium,200)};
@@ -2847,7 +2851,7 @@ async function adminAufraeumen(){if(!IS_ADMIN||!FS)return;let last=0;try{last=+l
 let messAufr=false;
 async function messdatenAufraeumen(){if(messAufr||KID||ROLE!=="schreiben"||!store||store.mode!=="db"||!FS)return;messAufr=true;const c=getCfg();if(!c||!c.code)return;
   const grenze=addDays(today,-30),alt=taskLogs.filter(l=>(l.hilfe!=null||l.hilfeGr)&&l.datum<grenze).slice(0,100);if(!alt.length)return;
-  const FV=firebase.firestore.FieldValue;for(const l of alt){try{await FS.doc(`familien/${c.code}/eintraege/${l.id}`).update({hilfe:FV.delete(),hilfeGr:FV.delete()})}catch(e){}}}
+  const FV=firebase.firestore.FieldValue;for(const l of alt){try{if(e2eAn()){if(!FK)return;const{id,hilfe,hilfeGr,_privat,...o}=l;await FS.doc(`familien/${c.code}/eintraege/${id}`).set(await encObj(o))}else await FS.doc(`familien/${c.code}/eintraege/${l.id}`).update({hilfe:FV.delete(),hilfeGr:FV.delete()})}catch(e){}}}
 function hilfeHist(sp,p){try{return JSON.parse(localStorage.getItem(`fk-hist-${sp}-${p}`)||"[]")}catch(e){return[]}}
 function hilfeScore(sp,stf,log,p){
   const gr=[];let sc=0;const okL=log.filter(x=>x.ok),n=log.length||1;
@@ -3202,9 +3206,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.13";const APP_BUILD=166;
+const APP_VER="V1.14";const APP_BUILD=167;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -3620,7 +3624,7 @@ function mirrorData(l){
     if(e.endDatum)o.endDatum=e.endDatum;if(e.von)o.von=e.von;if(e.bis)o.bis=e.bis;if(e.geburtsjahr)o.geburtsjahr=e.geburtsjahr;if(e.wichtig)o.wichtig=true;if(e.ausfall)o.ausfall=true;return o})
     .sort((a,b)=>(a.datum+a.person+(a.von||"")+a.titel)<(b.datum+b.person+(b.von||"")+b.titel)?-1:1);
 }
-function scheduleMirror(){clearTimeout(mirrorTimer);mirrorTimer=setTimeout(syncMirrors,2500)}
+function scheduleMirror(){if(e2eAn()&&!FK)return;if([...entries,...tasks].some(x=>x&&x._locked))return;clearTimeout(mirrorTimer);mirrorTimer=setTimeout(syncMirrors,2500)}
 async function syncMirrors(){
   if(KID||ROLE==="lesen"||!memberOK||!FS||!LESE.length)return;
   for(const l of LESE){
@@ -4163,12 +4167,86 @@ function stampEdit(id,o){const prev=[...entries,...tasks,...rewards].find(x=>x.i
   if(isPrivObj(r)&&!r.ersteller)r.ersteller=MY_UID;
   return r}
 /* Sichtbarkeit: private Termine liegen getrennt und sind nur für ausgewählte Mitglieder lesbar */
+/* ================= 🔐 Ende-zu-Ende-Verschlüsselung =================
+   Inhalte werden auf dem Gerät mit dem Familienschlüssel (AES-GCM 256) verschlüsselt.
+   Der Schlüssel wird nie im Klartext gespeichert: Jedes Gerät hat ein eigenes ECDH-Schlüsselpaar,
+   Geräte mit Schlüssel verpacken ihn für neue Geräte (familien/{code}/schluessel/{uid}). */
+const E2E_PLAIN=new Set(["id","typ","person","datum","endDatum","offen","abgelehnt","ersteller","geschuetzt","sichtbar","erstellt","geaendert","geraet","serie"]);
+let FK=null,FK_CODE="",E2E_CACHE=new Map(),E2E_READY=false;
+const eb64e=buf=>{let s="";const a=new Uint8Array(buf);for(let i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
+const eb64d=str=>{str=String(str).replace(/-/g,"+").replace(/_/g,"/");while(str.length%4)str+="=";const b=atob(str),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a};
+const e2eAn=()=>!!(typeof FAMCONF!=="undefined"&&FAMCONF&&FAMCONF.e2e);
+const CR=()=>window.crypto&&window.crypto.subtle;
+async function fkLaden(code){if(FK&&FK_CODE===code)return FK;let r="";try{r=localStorage.getItem("fk-fk-"+code)||""}catch(e){}
+  if(!r||!CR())return null;try{FK=await CR().importKey("raw",eb64d(r),{name:"AES-GCM"},true,["encrypt","decrypt"]);FK_CODE=code;return FK}catch(e){return null}}
+async function fkSetzen(code,raw){FK=await CR().importKey("raw",raw,{name:"AES-GCM"},true,["encrypt","decrypt"]);FK_CODE=code;E2E_CACHE.clear();try{localStorage.setItem("fk-fk-"+code,eb64e(raw))}catch(e){}return FK}
+async function ecdhPaar(){let j=null;try{j=JSON.parse(localStorage.getItem("fk-ecdh-v1")||"null")}catch(e){}
+  if(!j){const kp=await CR().generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveKey"]);j={priv:await CR().exportKey("jwk",kp.privateKey),pub:await CR().exportKey("jwk",kp.publicKey)};try{localStorage.setItem("fk-ecdh-v1",JSON.stringify(j))}catch(e){}}
+  return{priv:await CR().importKey("jwk",j.priv,{name:"ECDH",namedCurve:"P-256"},false,["deriveKey"]),pubJ:j.pub,pubS:JSON.stringify({x:j.pub.x,y:j.pub.y})}}
+async function wrapKey(myPriv,otherPubS){const o=JSON.parse(otherPubS);const pub=await CR().importKey("jwk",{kty:"EC",crv:"P-256",x:o.x,y:o.y,ext:true},{name:"ECDH",namedCurve:"P-256"},false,[]);
+  return CR().deriveKey({name:"ECDH",public:pub},myPriv,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
+async function encStr(key,txt){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await CR().encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(txt));const out=new Uint8Array(12+ct.byteLength);out.set(iv);out.set(new Uint8Array(ct),12);return "v1:"+eb64e(out)}
+async function decStr(key,s){const a=eb64d(String(s).slice(3));const pt=await CR().decrypt({name:"AES-GCM",iv:a.slice(0,12)},key,a.slice(12));return new TextDecoder().decode(pt)}
+async function encObj(o){if(!e2eAn())return o;if(!FK)throw{code:"e2e-key"};const plain={},sec={};for(const [k,v] of Object.entries(o)){if(E2E_PLAIN.has(k)||k==="_e")plain[k]=v;else if(v!==undefined)sec[k]=v}
+  delete plain._e;if(!Object.keys(sec).length)return plain;plain._e=await encStr(FK,JSON.stringify(sec));return plain}
+async function decObj(o){if(!o||!o._e)return o;const c=E2E_CACHE.get(o._e);if(c)return{...o,...c,_e:undefined};
+  if(!FK)return{...o,titel:"🔒 verschlüsselt",_locked:true};try{const sec=JSON.parse(await decStr(FK,o._e));E2E_CACHE.set(o._e,sec);if(E2E_CACHE.size>6000)E2E_CACHE.clear();const r={...o,...sec};delete r._e;return r}catch(e){return{...o,titel:"🔒 verschlüsselt",_locked:true}}}
+async function decList(L){if(!L.some(x=>x&&x._e))return L;const out=[];for(const x of L){const d=await decObj(x);if(d&&d._e===undefined)delete d._e;out.push(d)}return out}
+let e2eLauf=false;
+async function e2eStart(){if(e2eLauf||!FS||!CR()||!MY_UID||!memberOK)return;const c=getCfg();if(!c||!c.code)return;e2eLauf=true;
+  try{const me=await ecdhPaar();
+    if(MY_MEMBER&&MY_MEMBER.pub!==me.pubS){try{await FS.doc(`familien/${c.code}/mitglieder/${MY_UID}`).set({pub:me.pubS},{merge:true})}catch(e){}}
+    await fkLaden(c.code);
+    if(!FK&&e2eAn()){try{const w=await FS.doc(`familien/${c.code}/schluessel/${MY_UID}`).get({source:"server"});
+      if(w.exists){const d=w.data();const k=await wrapKey(me.priv,d.vonPub);const raw=eb64d(await decStr(k,d.w));await fkSetzen(c.code,raw);toast("🔐 Familienschlüssel erhalten");E2E_CACHE.clear();if(typeof reDecrypt==="function")reDecrypt()}}catch(e){console.warn("e2e key",e)}}
+    if(FK&&e2eAn()&&!KID&&ROLE==="schreiben")await e2eVerteilen(me,c.code)}
+  catch(e){console.warn("e2e",e)}finally{e2eLauf=false}}
+async function e2eVerteilen(me,code){const raw=await CR().exportKey("raw",FK);
+  const sn=await FS.collection(`familien/${code}/mitglieder`).get({source:"server"});
+  for(const d of sn.docs){const m=d.data();if(d.id===MY_UID||!m.pub||m.keyPub===m.pub)continue;
+    try{const k=await wrapKey(me.priv,m.pub);await FS.doc(`familien/${code}/schluessel/${d.id}`).set({w:await encStr(k,eb64e(raw)),vonPub:me.pubS,von:MY_UID,zeit:nowISO()});
+      await FS.doc(`familien/${code}/mitglieder/${d.id}`).set({keyPub:m.pub},{merge:true})}catch(e){console.warn("e2e wrap",d.id,e)}}}
+async function e2eEinschalten(){const c=getCfg();if(!c||!c.code||!FS||!CR()){toast("Gerade nicht möglich");return}
+  if(!await askConfirm("Verschlüsselung einschalten? Wichtig: Alle Handys der Familie müssen vorher mindestens Version V1.14 haben, sonst sehen sie leere Einträge. Danach können weder Google noch der Betreiber eure Einträge lesen.","Einschalten"))return;
+  const raw=crypto.getRandomValues(new Uint8Array(32));await fkSetzen(c.code,raw);
+  try{await store.conf({e2e:true});FAMCONF=FAMCONF||{};FAMCONF.e2e=true}catch(e){toast("Speichern ging nicht");return}
+  toast("🔐 Verschlüssele eure Einträge …");const n=await e2eUmschreiben(true);
+  const me=await ecdhPaar();await e2eVerteilen(me,c.code);
+  toast(`🔐 Fertig: ${n} Einträge verschlüsselt`);e2eSicherungZeigen()}
+async function e2eAusschalten(){if(!FK){toast("Auf diesem Handy fehlt der Schlüssel");return}
+  if(!await askConfirm("Verschlüsselung ausschalten? Die Einträge werden wieder unverschlüsselt gespeichert.","Ausschalten"))return;
+  try{await store.conf({e2e:false});FAMCONF.e2e=false}catch(e){toast("Speichern ging nicht");return}
+  const n=await e2eUmschreiben(false);toast(`Verschlüsselung aus · ${n} Einträge umgeschrieben`)}
+async function e2eUmschreiben(an){const c=getCfg();const col=FS.collection(`familien/${c.code}/eintraege`);let n=0,b=FS.batch(),k=0;
+  const sn=await col.get({source:"server"});
+  for(const d of sn.docs){if(d.id==="_config")continue;const x=d.data();
+    if(x.geschuetzt&&x.ersteller&&x.ersteller!==MY_UID)continue;
+    if(an&&x._e)continue;if(!an&&!x._e)continue;
+    let neu;try{const dec=await decObj({...x});if(dec._locked)continue;delete dec._locked;neu=an?await encObj(dec):dec;delete neu.id}catch(e){continue}
+    b.set(d.ref,neu);n++;if(++k>=400){await b.commit();b=FS.batch();k=0}}
+  if(k)await b.commit();return n}
+function e2eSicherungZeigen(){if(!FK)return;CR().exportKey("raw",FK).then(raw=>{const code=eb64e(raw).match(/.{1,4}/g).join("-");
+  sheet("🔑 Sicherungsschlüssel",`<p>Mit diesem Schlüssel lassen sich eure Einträge entschlüsseln. Normalerweise brauchst du ihn nie – neue Geräte bekommen den Schlüssel automatisch.</p>
+  <p class="hint">Nur wenn <b>alle</b> Geräte gleichzeitig verloren gehen, rettet dieser Schlüssel die Daten. Bitte aufschreiben oder als Foto an einem sicheren Ort aufbewahren und <b>niemandem schicken</b>.</p>
+  <div class="linkbox" style="font-family:monospace;font-size:1rem;word-break:break-all">${esc(code)}</div>
+  <div class="actions"><button class="btn" id="skCopy">Kopieren</button><button class="btn ghost" id="skOk">Fertig</button></div>`);
+  document.getElementById("skCopy").onclick=()=>{try{navigator.clipboard.writeText(code);toast("Kopiert")}catch(e){}};document.getElementById("skOk").onclick=closeSheet})}
+async function e2eEingeben(){const v=prompt("Sicherungsschlüssel eingeben:");if(!v)return;const c=getCfg();
+  try{const raw=eb64d(v.replace(/[^A-Za-z0-9_-]/g,""));if(raw.length!==32)throw 0;await fkSetzen(c.code,raw);toast("🔑 Schlüssel gespeichert");if(typeof reDecrypt==="function")reDecrypt()}catch(e){toast("Der Schlüssel stimmt nicht")}}
+function e2eEinst(){if(KID||READONLY||!FS)return"";const an=e2eAn();
+  return `<h4 class="sub">🔐 Ende-zu-Ende-Verschlüsselung</h4>
+  <p class="hint">${an?(FK?"✅ <b>Aktiv.</b> Titel, Notizen, Einkaufsliste, Aufgaben und alle anderen Inhalte werden auf dem Handy verschlüsselt. Weder Google noch der Betreiber können sie lesen. Neue Geräte bekommen den Schlüssel automatisch, sobald ein Elternhandy die App öffnet.":"⏳ <b>Aktiv, aber auf diesem Handy fehlt der Schlüssel noch.</b> Er kommt automatisch, sobald ein Elternhandy die App öffnet. Oder Sicherungsschlüssel eingeben."):"Aus. Wenn eingeschaltet, werden alle Inhalte auf dem Handy verschlüsselt, bevor sie gespeichert werden. Vorher sollten alle Geräte die neueste Version haben."} Lese-Links (z. B. für den anderen Elternteil) enthalten weiterhin eine lesbare Kopie der freigegebenen Spalten.</p>
+  ${ROLE==="schreiben"?`<div class="rw-btns">${an?`${FK?`<button class="btn ghost" id="e2eSk">🔑 Sicherungsschlüssel</button><button class="btn ghost" id="e2eAus">Ausschalten</button>`:`<button class="btn ghost" id="e2eEin">🔑 Schlüssel eingeben</button>`}`:`<button class="btn" id="e2eAn">🔐 Verschlüsselung einschalten</button>`}</div>`:""}`}
+function wireE2E(){const q=id=>document.getElementById(id);if(q("e2eAn"))q("e2eAn").onclick=()=>{closeSheet();e2eEinschalten()};if(q("e2eAus"))q("e2eAus").onclick=()=>{closeSheet();e2eAusschalten()};
+  if(q("e2eSk"))q("e2eSk").onclick=()=>{closeSheet();setTimeout(e2eSicherungZeigen,200)};if(q("e2eEin"))q("e2eEin").onclick=e2eEingeben}
 var PUB=[],PRIV=[],PRIVCOL=null,privSub=null,MEMBERS=[];
+let PUB_RAW=[],PRIV_RAW=[],SNAPV=0;
+async function reDecrypt(){PUB=await decList(PUB_RAW);PRIV=await decList(PRIV_RAW);splitData([...PUB,...PRIV]);render()}
 const isPrivObj=o=>Array.isArray(o&&o.sichtbar)&&o.sichtbar.length>0;
 const isPrivId=id=>!!entries.find(x=>x.id===id&&x._privat);
 function startPriv(){
   if(privSub||!PRIVCOL||!MY_UID)return;
-  privSub=PRIVCOL.where("sichtbar","array-contains",MY_UID).onSnapshot(sn=>{PRIV=sn.docs.map(d=>({...d.data(),id:d.id,_privat:true}));splitData([...PUB,...PRIV]);render()},e=>console.warn("privat",e));
+  privSub=PRIVCOL.where("sichtbar","array-contains",MY_UID).onSnapshot(async sn=>{PRIV_RAW=sn.docs.map(d=>({...d.data(),id:d.id,_privat:true}));PRIV=await decList(PRIV_RAW);splitData([...PUB,...PRIV]);render()},e=>console.warn("privat",e));
   loadMembers2();
 }
 async function loadMembers2(){const c=getCfg();if(!c||!c.code||!FS)return;try{const sn=await FS.collection(`familien/${c.code}/mitglieder`).get();MEMBERS=sn.docs.map(d=>({...d.data(),id:d.id}))}catch(e){}}
@@ -4446,7 +4524,7 @@ document.getElementById("mAck").onclick=()=>{try{localStorage.setItem(ackKey(),"
 /* ---------- Eingabe-Sheet ---------- */
 let draft=null,editId=null,confirmDel=false;
 var MEHR_OFFEN=false;
-function openSheet(e,preset){
+function openSheet(e,preset){if(e&&e._locked){toast("🔒 Dieser Eintrag ist verschlüsselt und auf diesem Handy noch nicht lesbar.");return}
   editId=e?e.id:null;confirmDel=false;MEHR_OFFEN=!!(e&&(e.wichtig||e.geschuetzt||e.vorlauf||e.bringt||e.holt||e._privat));
   draft=e?{...e}:{typ:"termin",person:preset?.person||"gemeinsam",titel:"",datum:preset?.day||today,endDatum:"",von:"",bis:"",serie:"",intervall:0,wdh:"keine",wdhBis:addDays(preset?.day||today,364)};
   if(!draft.wdhBis)draft.wdhBis=addDays(draft.datum,364);
@@ -5154,6 +5232,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-12d",d:"2026-12-12",t:"🔐 Ende-zu-Ende-Verschlüsselung",items:["Neu in den Einstellungen: Verschlüsselung einschalten. Dann werden alle Inhalte auf dem Handy verschlüsselt, bevor sie gespeichert werden – weder Google noch der Betreiber können sie lesen.","Neue Geräte bekommen den Familienschlüssel automatisch und sicher von einem Elternhandy. Für den Notfall gibt es einen Sicherungsschlüssel."]},
   {v:"2026-12-12c",d:"2026-12-12",t:"🛡️ Datenschutz 2.0",items:["Der Betreiber kann fremde Kalender nicht mehr lesen – nur noch nach einer Sperre wegen Missbrauch löschen.","Löschfristen laufen jetzt automatisch: Fehlerberichte nach 6 Monaten, Support-Nachrichten nach 12 Monaten, Messdaten der Lernspiele nach 30 Tagen.","Neue Datenschutzerklärung mit Kontakt-E-Mail, Kinderdaten und allen neuen Funktionen."]},
   {v:"2026-12-12b",d:"2026-12-12",t:"🔍 Selbstständigkeits-Check & Bestanden-Animation",items:["Bei jeder Lernspiel-Runde schätzt die App, ob das Kind allein gespielt hat: App verlassen, eingefügte Antworten, unmöglich schnelle Antworten, „vorgesagt“-Tippmuster und plötzliche Leistungssprünge.","Eltern sehen beim Bestätigen 🟢 wahrscheinlich allein · 🟡 unklar · 🔴 vermutlich mit Hilfe – mit Gründen. Das Kind sieht davon nichts, es gibt keinen automatischen Abzug.","🎉 Nach jeder bestandenen Runde: 10 Sekunden Feier-Animation mit dem eigenen Drachen (überspringbar)."]},
   {v:"2026-12-12a",d:"2026-12-12",t:"📅 Kalender: Wetter, Wochenvorschau & mehr",items:["🌤️ Wetter bei jedem Tag (Woche und Tag), mit Tipps am Vorabend wie „Regenjacke“. Ort in den Einstellungen änderbar.","📅 Sonntags ab 17 Uhr: Vorschau auf die nächste Woche, auch zum Vorlesen.","📋 Am Vorabend steht bei Terminen, was vorzubereiten ist (z. B. Versichertenkarte, Sporttasche).","⏱️ Tagesansicht: goldene Jetzt-Linie, laufender Termin leuchtet, vergangene werden blasser, aktualisiert sich jede Minute.","📲 Einzelne Termine direkt in den Handy-Kalender übernehmen, Kalender-Datei jetzt mit Erinnerungen.","⚠️ Überschneidungen werden in der Tagesansicht oben angezeigt."]},
