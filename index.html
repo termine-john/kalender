@@ -76,6 +76,11 @@ html{-webkit-text-size-adjust:100%}:root{padding-top:env(safe-area-inset-top,0px
 @keyframes bstPuls{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
 @keyframes bstZeit{from{width:100%}to{width:0}}
 .bstani.kurz .bst-drache,.bstani.kurz .bst-gross,.bstani.kurz .bst-sterne i{animation:none;opacity:1}
+.schplan{padding:8px 10px;border-radius:12px;background:rgba(124,196,255,.10);margin:4px 0 8px}.schplan .fach{display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-weight:700;font-size:.9rem}
+.schtest{padding:8px 10px;border-radius:12px;border:1px solid var(--line);margin:4px 0}.schtest.bald{border-color:#f5b301;background:rgba(245,179,1,.12)}
+.harow .tick{min-width:52px;min-height:52px;font-size:24px;border-radius:14px}.harow.ueber{border-color:var(--imp)}
+.fachwahl{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.fachwahl button{padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:inherit;font:inherit;font-weight:700}.fachwahl button[aria-pressed="true"]{background:var(--accent);color:#1a1400;border-color:transparent}
+.schliste{margin:4px 0 8px;padding-left:18px}.schbox{margin-bottom:14px}
 .rbgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .rbcard{border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center;background:rgba(255,210,90,.06)}
 .rbic{font-size:26px}.rbz{font-size:1.6rem;font-weight:900;color:var(--star,#f5b301);line-height:1.1}.rbt{font-size:.82rem;color:var(--muted)}
@@ -992,7 +997,8 @@ function splitData(all){
   {const ft=document.querySelector('.tabs [data-view="familie"]');if(ft){ft.classList.toggle("hasbadge",!KID&&umfNeu()>0);ekLeucht(ft)}}
   const tb=document.querySelector('[data-view="sterne"]');if(tb)tb.classList.toggle("hasbadge",!KID&&ROLE!=="lesen"&&pendingCount()>0);
 }
-function pendingCount(){return taskLogs.filter(l=>l.offen&&!l.abgelehnt).length+redeems.filter(r=>r.offen).length}
+const nurInfo=l=>/^(spiel-|ha-)/.test(String(l.aufgabe||""))&&!+l.sterne;
+function pendingCount(){return taskLogs.filter(l=>l.offen&&!l.abgelehnt&&!nurInfo(l)).length+redeems.filter(r=>r.offen).length}
 const KIDKEY=/^[a-z0-9_-]{1,20}$/;
 function setKid(p,g){if(VORSCHAU)return;p=p&&KIDKEY.test(p)?p:"";g=!!(g&&p);if(p===KID&&g===KIDGEM)return;KID=p;KIDGEM=g;
   try{p?localStorage.setItem("fk-kind",JSON.stringify({p,g})):localStorage.removeItem("fk-kind")}catch(e){}
@@ -1700,10 +1706,10 @@ function renderStars(){
   const rws=rewards.slice().sort((a,b)=>(+a.kosten)-(+b.kosten)).map(r=>`<div class="rw${KID&&zielGet()===r.id?" ziel":""}"><div class="rw-head"><b>${KID&&zielGet()===r.id?"🎯 ":""}${esc(r.titel)}</b><span class="st" style="color:var(--star);font-weight:700">${+r.kosten} ⭐</span></div>${+r.proMonat?`<span class="meta">max. ${+r.proMonat}× im Monat${P.length===1?` · diesen Monat noch ${Math.max(0,+r.proMonat-imMonat(P[0][0],r))}×`:""}</span>`:""}
     <div class="rw-btns">${P.map(([k,n])=>`<button data-redeem="${esc(r.id)}" data-who="${k}" ${starBalance(k)>=+r.kosten&&!monatVoll(k,r)?"":"disabled"}>${KID?(starBalance(k)>=+r.kosten?"🎁 Einlösen":`🔒 noch ${sF(+r.kosten-starBalance(k))} ⭐`):"Einlösen für "+esc(n)}</button>`).join("")}${KID&&+r.kosten>starBalance(KID)?`<button data-ziel="${esc(r.id)}">${zielGet()===r.id?"✖ Kein Sparziel":"🎯 Sparziel"}</button>`:""}<button data-rwedit="${esc(r.id)}">Bearbeiten</button></div></div>`).join("");
   const last=redeems.slice().sort((a,b)=>a.datum<b.datum?1:-1).slice(0,5).map(r=>`<li>${fmt(r.datum)}: ${esc(PNAME[r.person]||"")} hat „${esc(r.titel)}“ eingelöst (−${+r.kosten} ⭐)${r.offen?" · ⏳ wartet auf Bestätigung":""}</li>`).join("");
-  const pend=[...taskLogs.filter(l=>l.offen&&!l.abgelehnt&&!(String(l.aufgabe||"").startsWith("spiel-")&&!+l.sterne)).map(l=>({id:l.id,foto:!!l.foto,hilfeOk:!!tasks.find(t=>t.id===l.aufgabe)&&+l.sterne>0,txt:`${l.foto?"📸 ":""}${esc(PNAME[l.person]||"")}: „${esc(l.titel)}“${l.aufgabe==="rad"?"":" erledigt"}${l.hilfe!=null?`<br>${hilfeBadge(l)}`:""}`,st:l.aufgabe==="rad"&&!+l.sterne?"🎁":logSt(l)})),...redeems.filter(r=>r.offen).map(r=>r.geldspiel?{id:r.id,txt:`${esc(PNAME[r.person]||"")}: Geld-Profi ${monName(r.geldspiel)} – ${r.wahl==="bar"?`bitte ${ctEuro(geldSpielSiege(r.person,r.geldspiel)*GELD_SPIEL_CENT)} bar auszahlen (✅ wenn erledigt)`:`möchte ${ctEuro(+r.betrag)} sparen`}`,st:"💶"}:({id:r.id,txt:`${esc(PNAME[r.person]||"")} möchte „${esc(r.titel)}“ einlösen`,st:`−${+r.kosten} ⭐`}))];
+  const pend=[...taskLogs.filter(l=>l.offen&&!l.abgelehnt&&!((String(l.aufgabe||"").startsWith("spiel-")||String(l.aufgabe||"").startsWith("ha-"))&&!+l.sterne)).map(l=>({id:l.id,foto:!!l.foto,hilfeOk:!!tasks.find(t=>t.id===l.aufgabe)&&+l.sterne>0,txt:`${l.foto?"📸 ":""}${esc(PNAME[l.person]||"")}: „${esc(l.titel)}“${l.aufgabe==="rad"?"":" erledigt"}${l.hilfe!=null?`<br>${hilfeBadge(l)}`:""}`,st:l.aufgabe==="rad"&&!+l.sterne?"🎁":logSt(l)})),...redeems.filter(r=>r.offen).map(r=>r.geldspiel?{id:r.id,txt:`${esc(PNAME[r.person]||"")}: Geld-Profi ${monName(r.geldspiel)} – ${r.wahl==="bar"?`bitte ${ctEuro(geldSpielSiege(r.person,r.geldspiel)*GELD_SPIEL_CENT)} bar auszahlen (✅ wenn erledigt)`:`möchte ${ctEuro(+r.betrag)} sparen`}`,st:"💶"}:({id:r.id,txt:`${esc(PNAME[r.person]||"")} möchte „${esc(r.titel)}“ einlösen`,st:`−${+r.kosten} ⭐`}))];
   const pendH=!KID&&!READONLY&&pend.length?`<h3 class="sec">✅ Zu bestätigen</h3><div class="tasklist">${pend.map(x=>`<div class="task pend"><span>${x.txt} <b style="color:var(--star)">${x.st}</b></span>${x.foto?`<button data-rate="${esc(x.id)}" aria-label="Foto ansehen und bewerten">📸 ansehen</button>`:`${x.hilfeOk?`<button data-half="${esc(x.id)}" aria-label="Mit Hilfe: halbe Sterne" title="Mit Hilfe = halbe Sterne">🤝 ½</button>`:""}<button data-ok="${esc(x.id)}" aria-label="Allein geschafft: bestätigen">✅</button>`}<button data-no="${esc(x.id)}" aria-label="Ablehnen">✖</button></div>`).join("")}</div>`:"";
   let kidH="";
-  if(KID){const b=starBalance(KID),zr=rewards.find(r=>r.id===zielGet()),nx=zr&&+zr.kosten>b?zr:rewards.filter(r=>+r.kosten>b).sort((a,b2)=>(+a.kosten)-(+b2.kosten))[0],np=taskLogs.filter(l=>l.offen&&!l.abgelehnt).reduce((a,l)=>a+(+l.sterne||0),0);
+  if(KID){const b=starBalance(KID),zr=rewards.find(r=>r.id===zielGet()),nx=zr&&+zr.kosten>b?zr:rewards.filter(r=>+r.kosten>b).sort((a,b2)=>(+a.kosten)-(+b2.kosten))[0],np=taskLogs.filter(l=>l.offen&&!l.abgelehnt&&!nurInfo(l)).reduce((a,l)=>a+(+l.sterne||0),0);
     const heute=taskLogs.filter(l=>l.person===KID&&l.datum===today&&!l.abgelehnt).reduce((a,l)=>a+(+l.sterne||0),0),noch=vis.filter(t=>t.person===KID&&!logFor(t)).reduce((a,t)=>a+(tW(t)),0);
     kidH=levelHTML(KID)+`<div class="kidbar">${sternPause(KID)?(manuellAus(KID,today)?`<div class="pausebox">⏸️ <b>Das Sterne-System macht gerade Pause.</b><br>Du musst nichts abhaken, und es werden keine Sterne abgezogen. Deine Sterne bleiben dir erhalten.</div>`:`<div class="pausebox">🏠 <b>Heute bist du ${UMG_TXT()}.</b><br>Das Sterne-System macht Pause: keine Aufgaben, kein Abzug. Morgen geht es weiter!</div>`):""}<b>Hallo ${esc(PNAME[KID]||"")}! 👋</b><div class="kidsum"><span>⭐ Heute verdient<b>+${sF(heute)}</b></span><span>🎯 Noch möglich<b>${sF(noch)}</b></span><span>💰 Kontostand<b>${sF(b)}</b></span></div>${nx?`<div class="pbar"><i style="width:${Math.min(100,Math.round(b/(+nx.kosten)*100))}%"></i></div><span class="meta">${zr&&nx===zr?"🎯 Dein Sparziel":"Nächstes Ziel"}: <b>${esc(nx.titel)}</b> · noch ${sF(+nx.kosten-b)} ⭐</span>`:rewards.length?`<br><span class="meta">Du kannst dir jede Belohnung leisten! 🎉</span>`:""}${np?`<br><span class="meta">⏳ ${np} ⭐ warten noch auf Bestätigung</span>`:""}${limitHTML(KID)}${abzugHTML()}${bonusHTML()}</div>`}
   const tlH=tl||'<p class="hint">Noch keine Aufgaben. Leg zum Beispiel „Zimmer aufräumen“ für dein Kind mit 2 Sternen an. Wer eine Aufgabe erledigt, tippt auf den Kreis und bekommt die Sterne.</p>';
@@ -1723,6 +1729,7 @@ function renderStars(){
     ${pause}
     ${pfAll?`<h3 class="sec ksec pfl">📌 Muss ich heute machen <span class="kz2">${pfDone} von ${pfAll}</span></h3>
       <div class="tasklist">${sp.map(spRow).join("")}${pf.map(row).join("")}</div>`:""}
+    ${schuleKidHTML()}
     <h3 class="sec ksec">⭐ Sterne verdienen ${frOffen.length?`<span class="kz2 blau">noch ${sF(frOffen.reduce((a,t)=>a+tW(t),0))} ⭐</span>`:""}</h3>
     ${frOffen.length?THEMEN.filter(x=>x[0]!=="pflicht").map(([k,ic,nm])=>{const ts=frOffen.filter(t=>taskThema(t)===k);if(!ts.length)return"";
       return `<div class="kgrp"><div class="kgrpk"><span class="kgi">${ic}</span><b>${esc(nm)}</b><span class="meta">${ts.length} ${ts.length===1?"Aufgabe":"Aufgaben"} · ${sF(ts.reduce((a,t)=>a+tW(t),0))} ⭐</span></div><div class="tasklist">${ts.map(row).join("")}</div></div>`}).join(""):`<p class="hint">${fr.length?"🎉 Alles erledigt für heute! Super!":"Gerade keine Aufgaben mit Sternen."}</p>`}
@@ -1740,7 +1747,7 @@ function renderStars(){
     <span hidden><button id="tAdd"></button><button id="rAdd"></button></span>`;
   document.querySelectorAll("[data-spielstart]").forEach(x=>x.onclick=()=>{if(sternPause(KID)){pauseToast(KID);return}spielRunde(x.dataset.spielstart,KID)});
   }else{
-  const SV=[["ueb","Übersicht"],["auf","Aufgaben"],["bel","Belohnungen"],["geld","Geld"],["spiel","Spiele"],["einst","Einstellungen"]];
+  const SV=[["ueb","Übersicht"],["auf","Aufgaben"],["schule","Schule"],["bel","Belohnungen"],["geld","Geld"],["spiel","Spiele"],["einst","Einstellungen"]];
   let sv=lsGet("fk-sv")||"ueb";if(!SV.some(x=>x[0]===sv))sv="ueb";
   const leer=!tasks.length;
   document.getElementById("vOther").innerHTML=`<div class="starcards">${cards}</div>
@@ -1768,6 +1775,7 @@ function renderStars(){
       <div class="actions"><button class="btn" id="rAdd">+ Belohnung</button></div>
       <div class="tasklist">${rws||`<div class="leer"><b>Noch keine Belohnungen</b><p class="hint">Zum Beispiel „30 Minuten länger aufbleiben“ für 10 Sterne oder „Kinobesuch“ für 40 Sterne.</p><button class="btn ghost" data-radd>+ Erste Belohnung anlegen</button></div>`}</div>
     </section>
+    <section data-sv="schule">${schuleElternHTML()}</section>
     <section data-sv="geld">${kontoHTML()}</section>
     <section data-sv="spiel">${spieleHTML()}</section>
     <section data-sv="einst">${pauseEinst()+freiTageHTML()+abzugHTML()+bonusHTML()+limitEinst()+elternEinst()+hilfenEinst()}</section>
@@ -1782,7 +1790,7 @@ function renderStars(){
   document.querySelectorAll("[data-radd]").forEach(b=>b.onclick=()=>openRewardSheet(null));
   }
   {const kb=document.getElementById("kpBtn");if(kb)kb.onclick=kidPackSheet}
-  document.getElementById("histBtn").onclick=()=>showHistory(KID||"");wireSpiele();if(KID){wireUmfragen();wireGeldWahl();wireVerhKid()}else wireVerhEltern();wireVerhWoche();wireAbzug();wireBonus();wireLimit();wireHilfen();wireGeld();
+  document.getElementById("histBtn").onclick=()=>showHistory(KID||"");wireSpiele();if(KID){wireUmfragen();wireGeldWahl();wireVerhKid();wireSchuleKid()}else{wireVerhEltern();wireSchuleEltern()}wireVerhWoche();wireAbzug();wireBonus();wireLimit();wireHilfen();wireGeld();
   document.querySelectorAll("[data-rad]").forEach(b=>b.onclick=()=>radDrehen(b.dataset.rad));
   document.querySelectorAll("[data-abzshow]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();showAbz(b.dataset.abzshow)});
   if(KID){setTimeout(neueAbz,900);setTimeout(minusPopup,2000);setTimeout(plusPopup,2600);setTimeout(vhPopup,3200);setTimeout(radAuto,1500)}
@@ -2129,7 +2137,7 @@ function wireVerhEltern(){vhWecker();document.querySelectorAll("[data-vhe]").for
 function hilfeMark(L,sp){const x=L.filter(l=>l.aufgabe==="spiel-"+sp&&l.hilfe!=null);if(!x.length)return"";const m=Math.min(...x.map(l=>+l.hilfe));const h=hilfeStufe(m);return h&&m>=30?`<span title="${esc(x.map(l=>(l.hilfeGr||[]).join(" · ")).join(" | "))}">${h[0]}</span>`:""}
 function tageHTML(){if(KID)return"";
   const P=persons().filter(([k])=>tasks.some(t=>t.person===k));if(!P.length)return"";
-  const tag=(p,d)=>{const L=taskLogs.filter(l=>l.person===p&&l.datum===d&&l.aufgabe!=="korrektur"),sp=L.filter(l=>String(l.aufgabe||"").startsWith("spiel-")),ta=L.filter(l=>!String(l.aufgabe||"").startsWith("spiel-")&&l.aufgabe!=="bonus"&&!String(l.id||"").match(/^(perfekt|serie|zins)/));
+  const tag=(p,d)=>{const L=taskLogs.filter(l=>l.person===p&&l.datum===d&&l.aufgabe!=="korrektur"),sp=L.filter(l=>String(l.aufgabe||"").startsWith("spiel-")),ta=L.filter(l=>!/^(spiel-|ha-)/.test(String(l.aufgabe||""))&&l.aufgabe!=="bonus"&&!String(l.id||"").match(/^(perfekt|serie|zins)/));
     const plus=L.filter(l=>!l.offen&&!l.abgelehnt).reduce((a,l)=>a+(+l.sterne||0),0),minus=redeems.filter(r=>r.person===p&&r.datum===d&&r.auto).reduce((a,r)=>a+(+r.kosten||0),0);
     const flag=istWeg(p,d)?"🏠 "+UMG_TXT():manuellAus(p,d)?"⏸️ Pause":"";
     return `<div class="tagzeile"><div class="tagkopf"><b>${d===today?"Heute":fmt(d)}</b><span>${plus?`<span class="plus">+${sF(plus)} ⭐</span>`:""}${minus?` <span class="minus2">−${sF(minus)} ⭐</span>`:""}</span></div>
@@ -2849,7 +2857,7 @@ function deutschAufgabe(v){
   if(art==="luecke"){const [w,e]=deWortWahl(v);const gr=v>=9?["sch","ch","ie","ck","tz","ei","au","pf","ss"].filter(x=>w.toLowerCase().includes(x)):[];
     let i,len;if(gr.length){const g=gr[rnd(0,gr.length-1)];i=w.toLowerCase().indexOf(g);len=g.length}else{const vok=[...w].map((c,k)=>/[aeiouäöü]/i.test(c)&&k>0?k:-1).filter(k=>k>=0);i=vok.length?vok[rnd(0,vok.length-1)]:rnd(1,w.length-1);len=1}
     const fehlt=w.slice(i,i+len),zeig=w.slice(0,i)+"_".repeat(len)+w.slice(i+len);
-    return {q:len>1?"Welche Buchstaben fehlen?":"Welcher Buchstabe fehlt?",html:`<div class="spbild">${e}</div><div class="spwort">${[...zeig].map(c=>c==="_"?'<span class="spl">_</span>':esc(c)).join("")}</div>`,a:fehlt.toLowerCase(),typ:"text",kurz:true,zeit:60,say:`Welcher Buchstabe fehlt im Wort ${w}?`}}
+    return {q:len>1?"Welche Buchstaben fehlen?":"Welcher Buchstabe fehlt?",html:`<div class="spbild">${e}</div><div class="spwort">${[...zeig].map(c=>c==="_"?'<span class="spl">_</span>':esc(c)).join("")}</div>`,a:fehlt.toLowerCase(),typ:"text",kurz:true,wort:w,zeit:60,say:`Welcher Buchstabe fehlt im Wort ${w}?`}}
   if(art==="recht"||art==="recht2"||art==="recht3"){const [r,f]=zuf(art==="recht"?DE_WORT:art==="recht2"?DE_WORT2:DE_WORT3);return {q:"Welches Wort ist richtig geschrieben?",opts:mischen([r,f]),a:r,typ:"wahl"}}
   if(art==="wortart"){const k=Object.keys(DE_ART)[rnd(0,2)],w=zuf(DE_ART[k]);return {q:`Welche Wortart ist „${w}“?`,opts:["Nomen","Verb","Adjektiv"],a:k,typ:"wahl",hint:k==="Nomen"?"Nomen schreibt man groß.":""}}
   if(art==="artikel"){const k=["der","die","das"][rnd(0,2)];return {q:`Welcher Artikel passt zu „${zuf(DE_ARTIKEL[k])}“?`,opts:["der","die","das"],a:k,typ:"wahl"}}
@@ -2870,6 +2878,75 @@ function spielStart(sp){
   document.querySelectorAll("[data-sp]").forEach(b=>b.onclick=()=>spielRunde(sp,b.dataset.sp));
   document.getElementById("spX").onclick=closeSheet;
 }
+/* ================= 🎒 Schule: Stundenplan, Hausaufgaben, Tests, Übungswörter ================= */
+const FAECHER=["Mathe","Deutsch","Sachkunde","Englisch","Sport","Kunst","Musik","Religion/Ethik"];
+const WDK=["So","Mo","Di","Mi","Do","Fr","Sa"];
+function schulCfg(k){return((FAMCONF&&FAMCONF.schule)||{})[k]||{plan:{}}}
+function schultagNach(d){let x=addDays(d,1);while([0,6].includes(parse(x).getDay())||feierOf(x)||ferienOf(x))x=addDays(x,1);return x}
+function planVon(k,d){const w=parse(d).getDay();if(w===0||w===6||ferienOf(d)||feierOf(d))return[];return((schulCfg(k).plan||{})[w]||[]).filter(Boolean)}
+const TEST_RE=/klassenarbeit|\btest\b|diktat|lernkontrolle|vokabeltest|leistungskontrolle|lzk|arbeit schreiben/i;
+const isHA=e=>e&&e.typ==="termin"&&e.ha;
+const isTest=e=>e&&e.typ==="termin"&&!e.ha&&(e.test||TEST_RE.test(e.titel||""));
+const haFertig=(e)=>taskLogs.some(l=>l.aufgabe==="ha-"+e.id&&!l.abgelehnt);
+function hausaufgaben(k){return entries.filter(e=>isHA(e)&&e.person===k&&!haFertig(e)&&e.datum>=addDays(today,-7)).sort((a,b)=>a.datum.localeCompare(b.datum))}
+function tests(k,tage){return entries.filter(e=>isTest(e)&&e.person===k&&e.datum>=today&&e.datum<=addDays(today,tage||21)).sort((a,b)=>a.datum.localeCompare(b.datum))}
+function uebW(k){try{return JSON.parse(localStorage.getItem("fk-uebw-"+k)||"[]")}catch(e){return[]}}
+function uebSet(k,a){try{localStorage.setItem("fk-uebw-"+k,JSON.stringify(a.slice(-30)))}catch(e){}}
+function uebDazu(k,w){w=String(w||"").trim();if(!w||w.length>20)return;const a=uebW(k).filter(x=>x.w!==w);a.push({w,ok:0});uebSet(k,a)}
+const bisTxt=d=>d===today?"heute":d===addDays(today,1)?"morgen":d<today?"überfällig":`bis ${WDL[parse(d).getDay()]}`;
+function schuleKidHTML(){if(!KID)return"";const k=KID,h=new Date().getHours(),morgenZeigen=h>=13,tag=morgenZeigen?schultagNach(today):today,plan=planVon(k,tag);
+  const ha=hausaufgaben(k),ts=tests(k,10),uw=uebW(k);if(!plan.length&&!ha.length&&!ts.length&&!uw.length&&!Object.keys(schulCfg(k).plan||{}).length)return"";
+  return `<h3 class="sec ksec">🎒 Schule <button class="umfhoer klein" id="schSay" aria-label="Vorlesen">🔊</button></h3>
+    ${plan.length?`<div class="schplan"><b>${tag===today?"Heute":tag===addDays(today,1)?"Morgen":WDL[parse(tag).getDay()]}:</b> ${plan.map(f=>`<span class="fach">${esc(f)}</span>`).join("")}${tag!==today?`<div class="meta">🎒 Ranzen für ${tag===addDays(today,1)?"morgen":WDL[parse(tag).getDay()]} packen!</div>`:""}</div>`:""}
+    ${ts.map(t=>{const n=diffDays(today,t.datum);return `<div class="schtest${n<=3?" bald":""}">📝 <b>${esc(t.titel)}</b><br><span>${n===0?"Heute! Viel Glück 🍀":n===1?"Morgen – heute 5 Minuten üben 💪":`Noch ${n} Tage${n<=3?" – heute 5 Minuten üben 💪":""}`}</span></div>`}).join("")}
+    ${ha.length?`<div class="tasklist">${ha.map(e=>`<div class="task harow${e.datum<today?" ueber":""}"><button class="tt" data-hasay="${esc(e.id)}"><b>${esc(e.fach||"Hausaufgabe")}</b>${e.titel&&e.titel!==e.fach?`<br><span class="meta">${esc(String(e.titel).replace(/^📚\s*/,""))}</span>`:""}<br><span class="meta">${bisTxt(e.datum)}</span></button><button class="tick" data-hadone="${esc(e.id)}" aria-label="Hausaufgabe fertig">✓</button></div>`).join("")}</div>`:`<p class="hint" style="margin:4px 0">✅ Keine offenen Hausaufgaben.</p>`}
+    <div class="rw-btns">${uw.length?`<button class="btn ghost" id="uebGo">📝 Übungswörter üben (${uw.length})</button>`:""}<button class="btn ghost" id="haNeuK">＋ Hausaufgabe</button></div>`}
+function wireSchuleKid(){if(!KID)return;const k=KID;
+  const sb=document.getElementById("schSay");if(sb)sb.onclick=()=>{const h=new Date().getHours(),tag=h>=13?schultagNach(today):today,plan=planVon(k,tag),ha=hausaufgaben(k),ts=tests(k,10);
+    speak([plan.length?`${tag===today?"Heute":"Morgen"} hast du: ${plan.join(", ")}.`:"",...ts.map(t=>`${t.titel}: noch ${diffDays(today,t.datum)} Tage.`),ha.length?`Du hast ${ha.length} Hausaufgaben: ${ha.map(e=>e.fach+(e.titel&&e.titel!==e.fach?", "+String(e.titel).replace(/^📚\s*/,""):"")).join(". ")}.`:"Keine Hausaufgaben offen."].filter(Boolean).join(" "))};
+  document.querySelectorAll("[data-hasay]").forEach(b=>b.onclick=()=>{const e=entries.find(x=>x.id===b.dataset.hasay);if(e)speak(`${e.fach||"Hausaufgabe"}. ${String(e.titel||"").replace(/^📚\s*/,"")}. ${bisTxt(e.datum)}.`)});
+  document.querySelectorAll("[data-hadone]").forEach(b=>b.onclick=async()=>{const e=entries.find(x=>x.id===b.dataset.hadone);if(!e)return;
+    await store.add({typ:"erledigt",aufgabe:"ha-"+e.id,person:k,sterne:0,datum:today,titel:`📚 ${e.fach||"Hausaufgabe"} erledigt`});try{if(navigator.vibrate)navigator.vibrate(60)}catch(x){}toast("✅ Super, Hausaufgabe fertig!");if(TTS_OK&&ttsAuto())speak("Super, Hausaufgabe fertig!")});
+  const ug=document.getElementById("uebGo");if(ug)ug.onclick=()=>uebStart(k);
+  const hn=document.getElementById("haNeuK");if(hn)hn.onclick=()=>haNeu(k)}
+function haNeu(k){const fae=[...new Set([...Object.values(schulCfg(k).plan||{}).flat().filter(Boolean),...FAECHER])].slice(0,12);let fach=fae[0],bis=schultagNach(today);
+  const draw=()=>{sheet("📚 Neue Hausaufgabe",`<div class="fachwahl">${fae.map(f=>`<button data-haf="${esc(f)}" aria-pressed="${f===fach}">${esc(f)}</button>`).join("")}</div>
+    <label class="f">Was ist zu tun? (optional)<input id="haT" maxlength="120" placeholder="z. B. Seite 34, Nr. 2"></label>
+    <div class="seg" style="--n:3">${[[addDays(today,1),"morgen"],[schultagNach(today),"nächster Schultag"],[addDays(today,7),"in 1 Woche"]].filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i).map(([d,n])=>`<button class="typ" data-hab="${d}" aria-pressed="${d===bis}">${n}</button>`).join("")}</div>
+    <div class="actions"><button class="btn" id="haOk">Speichern</button><button class="btn ghost" id="haX">Abbrechen</button></div>`);
+    document.querySelectorAll("[data-haf]").forEach(b=>b.onclick=()=>{const t=document.getElementById("haT").value;fach=b.dataset.haf;draw();document.getElementById("haT").value=t});
+    document.querySelectorAll("[data-hab]").forEach(b=>b.onclick=()=>{const t=document.getElementById("haT").value;bis=b.dataset.hab;draw();document.getElementById("haT").value=t});
+    document.getElementById("haX").onclick=closeSheet;
+    document.getElementById("haOk").onclick=async()=>{const t=document.getElementById("haT").value.trim().slice(0,120);
+      await store.add({typ:"termin",person:k,ha:true,fach,titel:`📚 ${fach}${t?": "+t:""}`,datum:bis,endDatum:"",von:"",bis:"",serie:"",intervall:0});closeSheet();toast("📚 Hausaufgabe eingetragen")}};draw()}
+function testNeu(k){let fach="Mathe";const draw=()=>{sheet("📝 Test / Klassenarbeit",`<div class="fachwahl">${FAECHER.slice(0,6).map(f=>`<button data-tf="${esc(f)}" aria-pressed="${f===fach}">${esc(f)}</button>`).join("")}</div>
+    <div class="row2"><label class="f">Art<select id="tArt"><option>Test</option><option>Klassenarbeit</option><option>Diktat</option><option>Vokabeltest</option></select></label><label class="f">Datum<input type="date" id="tD" value="${addDays(today,7)}"></label></div>
+    <label class="f">Thema (optional)<input id="tT" maxlength="80" placeholder="z. B. Einmaleins bis 10"></label>
+    <div class="actions"><button class="btn" id="tOk">Eintragen</button><button class="btn ghost" id="tX">Abbrechen</button></div>`);
+    document.querySelectorAll("[data-tf]").forEach(b=>b.onclick=()=>{fach=b.dataset.tf;draw()});document.getElementById("tX").onclick=closeSheet;
+    document.getElementById("tOk").onclick=async()=>{const d=document.getElementById("tD").value,a=document.getElementById("tArt").value,t=document.getElementById("tT").value.trim().slice(0,80);if(!d){toast("Bitte ein Datum wählen");return}
+      await store.add({typ:"termin",person:k,test:true,fach,titel:`📝 ${a} ${fach}${t?": "+t:""}`,datum:d,endDatum:"",von:"",bis:"",serie:"",intervall:0,wichtig:true,vorlauf:3,vorlaufText:"📚 Täglich 5 Minuten üben"});closeSheet();toast("📝 Test eingetragen")}};draw()}
+function uebStart(k){const L=uebW(k);if(!L.length)return;let i=0,ok=0;const runde=L.slice(-5).reverse();
+  const zeig=()=>{const w=runde[i];sheet("📝 Übungswörter",`<p class="hint" style="margin-top:0">Wort ${i+1} von ${runde.length}. Hör gut zu und schreib das Wort.</p>
+    <button class="btn" id="uwSay" style="width:100%">🔊 Wort anhören</button>
+    <form id="uwF" class="sptext" autocomplete="off"><input id="uwIn" type="text" maxlength="20" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Wort schreiben"><button type="submit">✓</button></form><div id="uwFb" class="spfb"></div>`);
+    const say=()=>speak(w.w);document.getElementById("uwSay").onclick=say;setTimeout(say,300);
+    document.getElementById("uwF").onsubmit=ev=>{ev.preventDefault();const v=document.getElementById("uwIn").value.trim();if(!v)return;const r=v.toLowerCase()===w.w.toLowerCase();
+      const fb=document.getElementById("uwFb");fb.innerHTML=r?`<b style="color:#5fd38d">✓ Richtig!</b>`:`<b style="color:#ff6b6b">Fast!</b> So schreibt man es: <b style="font-size:1.3rem;letter-spacing:2px">${esc(w.w)}</b>`;
+      const all=uebW(k),x=all.find(y=>y.w===w.w);if(x){if(r){x.ok=(x.ok||0)+1;ok++}else x.ok=0}uebSet(k,all.filter(y=>(y.ok||0)<2));
+      setTimeout(()=>{i++;if(i<runde.length)zeig();else{sheet("📝 Übungswörter",`<div style="text-align:center;font-size:48px">🌟</div><p style="text-align:center"><b>${ok} von ${runde.length} richtig!</b><br>Wörter, die du 2× richtig schreibst, sind geschafft.</p><button class="btn" id="uwEnd" style="width:100%">Fertig</button>`);document.getElementById("uwEnd").onclick=closeSheet;if(TTS_OK)speak(`${ok} von ${runde.length} richtig. Super geübt!`)}},r?900:2200)}};zeig()}
+function schuleElternHTML(){const P=persons().filter(([k])=>tasks.some(t=>t.person===k));if(!P.length)return`<p class="hint">Sobald ein Kind Aufgaben hat, erscheint hier sein Schul-Bereich.</p>`;
+  return P.map(([k,n])=>{const c=schulCfg(k),ha=entries.filter(e=>isHA(e)&&e.person===k&&e.datum>=addDays(today,-14)).sort((a,b)=>b.datum.localeCompare(a.datum)),ts=tests(k,60);
+    return `<div class="schbox"><h3 class="sec">🎒 Schule von ${esc(n)}</h3>
+    <div class="rw-btns"><button class="btn" data-hanew="${k}">＋ Hausaufgabe</button><button class="btn ghost" data-testnew="${k}">＋ Test / Klassenarbeit</button></div>
+    <h4 class="sub">📝 Tests</h4>${ts.length?`<ul class="schliste">${ts.map(t=>`<li><b>${esc(fmt(t.datum))}</b> · ${esc(t.titel)} <span class="meta">(noch ${diffDays(today,t.datum)} Tage)</span></li>`).join("")}</ul>`:`<p class="hint">Keine Tests eingetragen.</p>`}
+    <h4 class="sub">📚 Hausaufgaben (14 Tage)</h4>${ha.length?`<ul class="schliste">${ha.map(e=>`<li>${haFertig(e)?"✅":e.datum<today?"⚠️":"⏳"} <b>${esc(e.fach||"")}</b> ${esc(String(e.titel||"").replace(/^📚\s*[^:]*:?\s*/,""))} <span class="meta">· ${esc(fmt(e.datum))}</span></li>`).join("")}</ul>`:`<p class="hint">Noch keine Hausaufgaben.</p>`}
+    <details class="mehrk"><summary>🗓️ Stundenplan bearbeiten</summary><div class="mehrin"><p class="hint">Fächer mit Komma trennen, z. B. „Mathe, Deutsch, Sport“.</p>
+      ${[1,2,3,4,5].map(w=>`<label class="f">${WDL[w]}<input data-plan="${k}|${w}" maxlength="160" value="${esc(((c.plan||{})[w]||[]).join(", "))}"></label>`).join("")}
+      <button class="btn" data-plansave="${k}">Stundenplan speichern</button></div></details></div>`}).join("")}
+function wireSchuleEltern(){document.querySelectorAll("[data-hanew]").forEach(b=>b.onclick=()=>haNeu(b.dataset.hanew));document.querySelectorAll("[data-testnew]").forEach(b=>b.onclick=()=>testNeu(b.dataset.testnew));
+  document.querySelectorAll("[data-plansave]").forEach(b=>b.onclick=async()=>{const k=b.dataset.plansave,plan={};document.querySelectorAll(`[data-plan^="${k}|"]`).forEach(i=>{const w=i.dataset.plan.split("|")[1];plan[w]=i.value.split(",").map(x=>x.trim()).filter(Boolean).slice(0,10)});
+    const sc={...((FAMCONF&&FAMCONF.schule)||{}),[k]:{...schulCfg(k),plan}};try{await store.conf({schule:sc});FAMCONF.schule=sc;toast("✅ Stundenplan gespeichert");render()}catch(e){toast("Speichern ging nicht")}})}
 /* ---------- Selbstständigkeits-Check: schätzt, ob beim Lernspiel jemand geholfen hat ---------- */
 /* ---------- Löschfristen (DSGVO): Fehlerberichte 6 Monate, Support 12 Monate, Spiel-Messdaten 30 Tage ---------- */
 async function adminAufraeumen(){if(!IS_ADMIN||!FS)return;let last=0;try{last=+localStorage.getItem("fk-aufr")||0}catch(e){}if(Date.now()-last<24*3600e3)return;
@@ -2946,7 +3023,7 @@ function spielRunde(sp,p){
   };
   let busy=false;
   const antwort=v=>{if(busy)return;busy=true;clearInterval(G.tim);const A=G.auf,ok=v!==null&&(A.typ==="text"?String(v).trim().toLowerCase()===String(A.a).toLowerCase():String(v)===A.a),grossFalsch=ok&&A.typ==="text"&&!A.kurz&&String(v).trim()!==A.a;sichtAn();{const jetzt=Date.now(),rt=Math.max(0,(jetzt-G.t0)/1000),k0=G.keys[0]||0,k1=G.keys[G.keys.length-1]||0;
-      G.log.push({q:A.q,opts:A.opts||null,v,a:A.a,ok,typ:A.typ||"wahl",rt,hid:G.hid/1000,idle:k0?Math.max(0,(k0-G.t0)/1000):rt,burst:k0?(k1-k0)/1000:0,del:G.del,paste:G.paste,nk:G.keys.length})}
+      if(!ok&&p&&sp==="deutsch"&&A.typ==="text"&&(A.wort||!A.kurz))uebDazu(p,A.wort||A.a);G.log.push({q:A.q,opts:A.opts||null,v,a:A.a,ok,typ:A.typ||"wahl",rt,hid:G.hid/1000,idle:k0?Math.max(0,(k0-G.t0)/1000):rt,burst:k0?(k1-k0)/1000:0,del:G.del,paste:G.paste,nk:G.keys.length})}
     if(ok){G.ok++;const t=(Date.now()-G.t0)/1000;if(sp!=="mathe"&&t<G.zeit*.5)G.zeit=Math.max(8,G.zeit-1)}else if(sp!=="mathe")G.zeit=Math.min(Math.max(20,G.zeit0),G.zeit+2);
     const fb=document.getElementById("spFb");if(fb)fb.innerHTML=ok?`<b style="color:#5fd38d">✓ Richtig!</b>${grossFalsch?`<br><span class="hint">Tipp: So schreibt man es: <b>${esc(A.a)}</b></span>`:""}`:`<b style="color:#ff6b6b">${v===null?"⏰ Zeit ist um!":"✗ Leider falsch."}</b> Richtig ist: <b>${esc(A.a)}</b>${A.hint?`<br><span class="hint">${esc(A.hint)}</span>`:""}`;
     document.querySelectorAll(".spiel button").forEach(b=>b.disabled=true);
@@ -3235,9 +3312,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.15";const APP_BUILD=168;
+const APP_VER="V1.16";const APP_BUILD=169;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -5267,6 +5344,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-12f",d:"2026-12-12",t:"🎒 Schul-Bereich",items:["Neuer Reiter „Schule“: Stundenplan pro Wochentag, Hausaufgaben und Tests/Klassenarbeiten eintragen.","Kinder sehen „🎒 Ranzen packen“ mit den Fächern für morgen, offene Hausaufgaben zum Abhaken (mit 🔊 Vorlesen) und einen Countdown bis zum nächsten Test.","Übungswörter: Falsch geschriebene Wörter aus dem Deutsch-Detektiv werden gesammelt und können mit Vorlesen geübt werden. Nach 2× richtig ist ein Wort geschafft."]},
   {v:"2026-12-12e",d:"2026-12-12",t:"🔄 Tausch-Vorschläge & 🎉 Jahresrückblick",items:["Über den Lese-Link kann ein Umgangstag gegen einen anderen Tag getauscht werden: Tag abgeben + Wunschtag wählen. Beim Annehmen ändert sich der Kalender automatisch.","Jahresrückblick: Termine, Ausflüge, Urlaubstage, Arbeitsstunden und die Sterne der Kinder – im Dezember unter „Familie“ und an Silvester automatisch."]},
   {v:"2026-12-12d",d:"2026-12-12",t:"🔐 Ende-zu-Ende-Verschlüsselung",items:["Neu in den Einstellungen: Verschlüsselung einschalten. Dann werden alle Inhalte auf dem Handy verschlüsselt, bevor sie gespeichert werden – weder Google noch der Betreiber können sie lesen.","Neue Geräte bekommen den Familienschlüssel automatisch und sicher von einem Elternhandy. Für den Notfall gibt es einen Sicherungsschlüssel."]},
   {v:"2026-12-12c",d:"2026-12-12",t:"🛡️ Datenschutz 2.0",items:["Der Betreiber kann fremde Kalender nicht mehr lesen – nur noch nach einer Sperre wegen Missbrauch löschen.","Löschfristen laufen jetzt automatisch: Fehlerberichte nach 6 Monaten, Support-Nachrichten nach 12 Monaten, Messdaten der Lernspiele nach 30 Tagen.","Neue Datenschutzerklärung mit Kontakt-E-Mail, Kinderdaten und allen neuen Funktionen."]},
