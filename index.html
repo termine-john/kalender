@@ -76,6 +76,10 @@ html{-webkit-text-size-adjust:100%}:root{padding-top:env(safe-area-inset-top,0px
 @keyframes bstPuls{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
 @keyframes bstZeit{from{width:100%}to{width:0}}
 .bstani.kurz .bst-drache,.bstani.kurz .bst-gross,.bstani.kurz .bst-sterne i{animation:none;opacity:1}
+.rbgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rbcard{border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center;background:rgba(255,210,90,.06)}
+.rbic{font-size:26px}.rbz{font-size:1.6rem;font-weight:900;color:var(--star,#f5b301);line-height:1.1}.rbt{font-size:.82rem;color:var(--muted)}
+.rbliste{margin:4px 0 0;padding-left:20px}.rbkind{margin-top:10px}.rbwrap{max-height:62vh;overflow:auto}
 .dblk.vorbei{opacity:.45;filter:saturate(.6)}
 .dblk.laeuft{box-shadow:0 0 0 2px #f5b301,0 0 12px rgba(245,179,1,.5)}
 .badge.clash{background:rgba(255,135,135,.18);color:var(--imp)}
@@ -2586,6 +2590,30 @@ function icsLaden(list,name){
   const txt=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Familienkalender//DE","CALSCALE:GREGORIAN",...list.map(icsEvent),"END:VCALENDAR"].join("\r\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/calendar;charset=utf-8"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
 }
+/* ---------- 🎉 Jahresrückblick ---------- */
+function rbHTML(){if(KID)return"";const y=+today.slice(0,4),m=+today.slice(5,7),jahr=m>=12?y:y-1;if(m<12&&m>1)return"";
+  return `<section class="famsec rbteaser"><h3 class="sec">🎉 Jahresrückblick ${jahr}</h3><p class="hint">Euer Jahr in Zahlen – zum Anschauen und Vorlesen.</p><button class="btn" id="rbOpen" data-rbj="${jahr}">🎉 Rückblick ansehen</button></section>`}
+function rbAuto(){if(KID||READONLY||annReader()||VORSCHAU||!DATA_READY||document.querySelector("#sheetHost .sheet"))return;const n=new Date(),m=n.getMonth(),d=n.getDate();
+  const jahr=m===11?n.getFullYear():n.getFullYear()-1;if(!((m===11&&d===31&&n.getHours()>=17)||(m===0&&d<=3)))return;const k="fk-rb-"+jahr;try{if(localStorage.getItem(k))return;localStorage.setItem(k,"1")}catch(e){return}rueckblick(jahr)}
+function rueckblick(jahr){const J=String(jahr),inJ=e=>String(e.datum||"").slice(0,4)===J;
+  const T=entries.filter(e=>inJ(e)&&e.typ==="termin"),A=entries.filter(e=>inJ(e)&&e.typ==="arbeit"),U=entries.filter(e=>inJ(e)&&e.typ==="urlaub");
+  const tageUrlaub=U.reduce((a,e)=>a+diffDays(e.datum,e.endDatum&&e.endDatum>e.datum?e.endDatum:e.datum)+1,0);
+  const std=A.reduce((a,e)=>{if(!e.von||!e.bis)return a;let d=toMin(e.bis)-toMin(e.von);if(d<0)d+=1440;return a+d/60},0);
+  const aus=T.filter(e=>/ausflug|zoo|park|museum|kino|schwimmbad|urlaub|reise|tierpark|spielplatz|freizeit|wandern|strand/i.test(e.titel||"")).length;
+  const mon=Array(12).fill(0);T.forEach(e=>mon[+e.datum.slice(5,7)-1]++);const topM=mon.indexOf(Math.max(...mon));
+  const proP=PEOPLE.map(([k,n])=>[n,T.filter(e=>e.person===k).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
+  const kids=persons().filter(([k])=>tasks.some(t=>t.person===k));
+  const kidStat=kids.map(([k,n])=>{const L=taskLogs.filter(l=>l.person===k&&String(l.datum||"").slice(0,4)===J&&!l.offen&&!l.abgelehnt);
+    const st=L.reduce((a,l)=>a+Math.max(0,+l.sterne||0),0),sp=L.filter(l=>String(l.aufgabe||"").startsWith("spiel-")).length,rad=L.filter(l=>l.aufgabe==="rad").length,
+      perf=L.filter(l=>+l.richtig===10).length;return{n,st,sp,rad,perf}});
+  const card=(ic,zahl,txt)=>`<div class="rbcard"><div class="rbic">${ic}</div><div class="rbz">${zahl}</div><div class="rbt">${txt}</div></div>`;
+  const say=[`Euer Jahr ${jahr}.`,`${T.length} Termine.`,aus?`${aus} Ausflüge.`:"",tageUrlaub?`${tageUrlaub} Urlaubstage.`:"",...kidStat.map(k=>`${k.n} hat ${sF(k.st)} Sterne gesammelt und ${k.sp} Lernspiel-Runden geschafft.`)].filter(Boolean);
+  sheet(`🎉 Unser Jahr ${jahr}`,`<div class="rbwrap">
+    <div class="rbgrid">${card("📅",T.length,"Termine")}${card("🎈",aus,"Ausflüge & Freizeit")}${card("🏖️",tageUrlaub,"Urlaubstage")}${A.length?card("🚌",Math.round(std),"Arbeitsstunden"):""}${card("📈",MON[topM]||"–","vollster Monat")}${card("🎂",entries.filter(e=>e.typ==="geburtstag").length,"Geburtstage gefeiert")}</div>
+    ${proP.length?`<h4 class="sub" style="margin-top:10px">Wer hatte am meisten vor?</h4><ol class="rbliste">${proP.map(([n,c])=>`<li><b>${esc(n)}</b> · ${c} Termine</li>`).join("")}</ol>`:""}
+    ${kidStat.map(k=>`<div class="rbkind"><h4 class="sub">⭐ ${esc(k.n)}s Jahr</h4><div class="rbgrid">${card("⭐",sF(k.st),"Sterne gesammelt")}${card("🎮",k.sp,"Lernspiel-Runden")}${card("🏆",k.perf,"mal 10 von 10")}${card("🎡",k.rad,"Glücksrad-Drehs")}</div></div>`).join("")}
+    </div>${TTS_OK?`<button class="btn ghost" id="rbSay" style="width:100%;margin-top:10px">🔊 Vorlesen</button>`:""}<button class="btn" id="rbOk" style="width:100%;margin-top:8px">Schließen</button>`);
+  const sb=document.getElementById("rbSay");if(sb)sb.onclick=()=>speak(say.join(" "));document.getElementById("rbOk").onclick=closeSheet;try{confetti()}catch(e){}}
 function exportHTML(){
   return `<section class="famsec"><h3 class="sec">📅 In den Handy-Kalender übernehmen</h3><p class="hint">Lädt die Termine der nächsten 6 Monate als Kalender-Datei, mit Erinnerungen (1 Std. vorher, bei ❗ wichtigen Terminen schon am Vortag). Öffne sie, dann übernimmt dein Handy-Kalender (z. B. Google- oder Apple-Kalender) die Termine mit seinen eigenen Erinnerungen. Änderungen danach werden nicht automatisch übernommen.</p>
     <div class="nameq"><button data-ics="">Alle</button>${persons().map(([k,n])=>`<button data-ics="${k}">${esc(n)}</button>`).join("")}<button data-ics="gemeinsam">Gemeinsam</button></div></section>`;
@@ -2599,7 +2627,8 @@ function exportStart(p){
 /* Ansicht */
 function renderFamilie(){
   const el=document.getElementById("vOther");
-  el.innerHTML=`<div class="famview">${ekHTML()}${umfElternHTML()}${essHTML()}${fahrtenHTML()}${gebHTML()}${infoHTML()}${exportHTML()}</div>`;
+  el.innerHTML=`<div class="famview">${rbHTML()}${ekHTML()}${umfElternHTML()}${essHTML()}${fahrtenHTML()}${gebHTML()}${infoHTML()}${exportHTML()}</div>`;
+  {const rb=document.getElementById("rbOpen");if(rb)rb.onclick=()=>rueckblick(+rb.dataset.rbj)}
   const $=id=>document.getElementById(id);
   if($("ekGo")){const go=async()=>{const v=$("ekIn").value;if(!v.trim())return;$("ekIn").value="";await ekAdd(v)};$("ekGo").onclick=go;$("ekIn").onkeydown=ev=>{if(ev.key==="Enter")go()}}
   el.querySelectorAll("[data-ekq]").forEach(b=>b.onclick=()=>ekAdd(b.dataset.ekq));
@@ -3206,9 +3235,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.14";const APP_BUILD=167;
+const APP_VER="V1.15";const APP_BUILD=168;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -3980,7 +4009,7 @@ function renderInner(){
   document.getElementById("vOther").hidden=view==="woche";
   document.getElementById("navbar").hidden=view==="ferien"||view==="sterne"||view==="familie";
   if(view==="tag")renderDay();else if(view==="monat")renderMonth();else if(view==="jahr")renderYear();else if(view==="ferien")renderFerien();else if(view==="sterne")renderStars();else if(view==="familie")renderFamilie();else renderWeek();
-  wetterLaden();renderMorning();renderNews();renderEve();renderNext();setTimeout(wochenVorschau,4000);renderRemind();renderWishes();renderPet();kompaktKarten();setTimeout(flashNeu,60);
+  wetterLaden();renderMorning();renderNews();renderEve();renderNext();setTimeout(wochenVorschau,4000);setTimeout(rbAuto,6000);renderRemind();renderWishes();renderPet();kompaktKarten();setTimeout(flashNeu,60);
   {const en=document.getElementById("emptyNote");if(en)en.innerHTML=entries.some(e=>["termin","arbeit","urlaub","geburtstag"].includes(e.typ))?"Tippe in ein Feld, um dort einen Eintrag anzulegen. Arbeitszeiten und Urlaub trägt jeder in seiner eigenen Spalte ein.":"<b>Noch keine Termine.</b> Tippe unten auf <b>+</b> und schreib einfach z. B. „Zahnarzt Dienstag 15 Uhr“."}
 }
 /* ---------- Wetter (Open-Meteo, ohne Anmeldung) ---------- */
@@ -4308,7 +4337,8 @@ document.getElementById("newsList").addEventListener("click",ev=>{const b=ev.tar
 
 /* ---------- Wünsche (z. B. von Papa über den Nur-Lese-Link) ---------- */
 let FSR=null,READER_RC="",READER_NAME="",MYWISHES=[];const WISHES={},wishSubs={};
-const WART=["Ferien","Feiertag","Wochenende","Event","Sonstiges"];
+const WART=["Ferien","Feiertag","Wochenende","Event","🔄 Tausch","Sonstiges"];
+const umgTage=()=>{const re=UMG_RE(),out=[];for(const e of entries)if(e.typ==="termin"&&re.test(e.titel||"")&&(e.endDatum||e.datum)>=today&&!out.includes(e.datum))out.push(e.datum);return out.sort().slice(0,30)};
 function watchWishes(){
   if(!FS)return;
   for(const l of LESE){if(wishSubs[l.rc])continue;
@@ -4321,7 +4351,7 @@ function renderWishes(){
     if(!READER_RC){mine.hidden=true;return}
     const st={offen:"⏳ wartet auf Antwort",angenommen:"✅ angenommen",abgelehnt:"❌ leider nicht möglich"};
     let wvs=[];try{wvs=JSON.parse(localStorage.getItem("fk-wversteckt")||"[]")}catch(e){}const MW=MYWISHES.filter(w=>!wvs.includes(w.id));
-    document.getElementById("myWishList").innerHTML=MW.length?MW.slice().sort((a,b)=>a.von.localeCompare(b.von)).map(w=>`<li class="remrow"><span class="rt"><b>${esc(wishRange(w))}</b> · ${esc(w.art||"")}<br><span class="meta">${esc(w.text||"")}</span><br><span class="wst ${w.status}">${st[w.status]||""}</span>${w.antwort?`<br><span class="meta">Antwort: „${esc(w.antwort)}“</span>`:""}</span><button class="btn ghost" data-wdel="${esc(w.id)}" data-wst="${w.status}">${w.status==="offen"?"Zurückziehen":"Entfernen"}</button></li>`).join("")
+    document.getElementById("myWishList").innerHTML=MW.length?MW.slice().sort((a,b)=>a.von.localeCompare(b.von)).map(w=>`<li class="remrow"><span class="rt">${w.gibAb?`🔄 <b>${esc(fmt(w.gibAb))}</b> abgeben → `:""}<b>${esc(wishRange(w))}</b> · ${esc(w.art||"")}<br><span class="meta">${esc(w.text||"")}</span><br><span class="wst ${w.status}">${st[w.status]||""}</span>${w.antwort?`<br><span class="meta">Antwort: „${esc(w.antwort)}“</span>`:""}</span><button class="btn ghost" data-wdel="${esc(w.id)}" data-wst="${w.status}">${w.status==="offen"?"Zurückziehen":"Entfernen"}</button></li>`).join("")
       :`<li class="meta">Hier kannst du Wünsche äußern, zum Beispiel für Ferien, Feiertage oder besondere Tage. Die Familie bekommt sie angezeigt und antwortet dir hier.</li>`;
     mine.querySelectorAll("[data-wdel]").forEach(b=>b.onclick=async()=>{const off=b.dataset.wst==="offen";if(!await askConfirm(off?"Diesen Wunsch zurückziehen?":"Diesen Wunsch aus der Liste entfernen?",off?"Zurückziehen":"Entfernen"))return;
       if(!off){try{const k="fk-wversteckt";const a=JSON.parse(localStorage.getItem(k)||"[]");a.push(b.dataset.wdel);localStorage.setItem(k,JSON.stringify(a))}catch(e){}renderWishes();toast("Entfernt");return}
@@ -4336,7 +4366,7 @@ function renderWishes(){
     const col=(l.spalten||[]).find(k=>k!=="gemeinsam")||"john";
     const end=w.bis&&w.bis>w.von?w.bis:w.von;
     const clash=entries.filter(e=>e.person===col&&e.typ!=="geburtstag"&&e.datum<=end&&(e.endDatum||e.datum)>=w.von&&!/papa|pascal/i.test(e.titel||""));
-    return `<li class="wishrow"><div><b>${esc(l.name||"Nur-Lese-Link")}</b> wünscht sich <b>${esc(PNAME[col]||"")}</b>: <b>${esc(wishRange(w))}</b>${w.art?` · ${esc(w.art)}`:""}
+    return `<li class="wishrow"><div><b>${esc(l.name||"Nur-Lese-Link")}</b> ${w.gibAb?`schlägt einen <b>🔄 Tausch</b> vor: gibt <b>${esc(WDL[parse(w.gibAb).getDay()]+", "+fmt(w.gibAb))}</b> ab und möchte <b>${esc(PNAME[col]||"")}</b> dafür am <b>${esc(wishRange(w))}</b>`:`wünscht sich <b>${esc(PNAME[col]||"")}</b>: <b>${esc(wishRange(w))}</b>${w.art?` · ${esc(w.art)}`:""}`}
       ${w.text?`<br><span class="meta">„${esc(w.text)}“</span>`:""}
       ${clash.length?`<br><span class="clash">⚠️ Überschneidet sich mit: ${clash.slice(0,3).map(e=>esc(`${fmt(e.datum)} ${e.titel||TYPN[e.typ]}`)).join(", ")}</span>`:""}</div>
       <div class="actions"><button class="btn" data-wok="${i}">Annehmen</button><button class="btn ghost" data-wno="${i}">Ablehnen</button></div></li>`}).join("");
@@ -4349,6 +4379,7 @@ function decideWish({l,w},yes){
   sheet(yes?"Wunsch annehmen":"Wunsch ablehnen",`<p><b>${esc(wishRange(w))}</b>${w.text?` – „${esc(w.text)}“`:""}</p>
     ${yes?`<span class="lbl-s">Automatisch eintragen bei:</span>
       <div class="pgrid">${PEOPLE.map(([k,n])=>`<label class="pick p-${k}"><input type="checkbox" data-wcol="${k}" ${k===col?"checked":""}> ${esc(n)}</label>`).join("")}</div>
+      ${w.gibAb?`<p class="hint">🔄 Der Umgangstag am <b>${esc(fmt(w.gibAb))}</b> wird dabei automatisch aus dem Kalender entfernt.</p>`:""}
       <p class="hint">Eintrag: „${esc(PNAME[col])} ${esc(UMG_TXT())}“${w.text?" mit seiner Nachricht":""}. Die Tage werden rot markiert. Über die Spalte ${esc(PNAME[col])} sieht ${esc(l.name||"der Empfänger")} den Termin auch sofort auf seiner Seite.</p>`:""}
     <label class="f">Antwort (optional, sieht ${esc(l.name||"der Empfänger")})<input id="wAns" maxlength="200" placeholder="${yes?"z. B. Passt, wir bringen ihn um 10 Uhr":"z. B. Da sind wir leider im Urlaub"}"></label>
     <div class="actions"><button class="btn" id="wGo">${yes?"Annehmen":"Ablehnen"}</button><button class="btn ghost" id="wCancel">Abbrechen</button></div>`);
@@ -4361,6 +4392,8 @@ function decideWish({l,w},yes){
         const end=w.bis&&w.bis>w.von?w.bis:"";
         for(const k of cols){const dup=entries.find(e=>e.person===k&&e.datum===w.von&&(e.endDatum||"")===end&&/papa|pascal/i.test(e.titel||""));if(dup)continue;
           await store.add({typ:"termin",person:k,titel:`${PNAME[col]} ${UMG_TXT()}${w.text?" · "+w.text.slice(0,60):""}`,datum:w.von,endDatum:end,von:"",bis:"",serie:"",intervall:0,wunsch:w.id})}
+        if(w.gibAb){const re=UMG_RE();const alt=entries.filter(e=>e.typ==="termin"&&re.test(e.titel||"")&&onDay(e,w.gibAb)&&cols.includes(e.person));
+          for(const e of alt){if(e.endDatum&&e.endDatum>e.datum){if(e.datum===w.gibAb)await store.set(e.id,{...strip(e),datum:addDays(w.gibAb,1)});else if((e.endDatum)===w.gibAb)await store.set(e.id,{...strip(e),endDatum:addDays(w.gibAb,-1)});else{await store.set(e.id,{...strip(e),endDatum:addDays(w.gibAb,-1)});await store.add({...strip(e),datum:addDays(w.gibAb,1),serie:"",intervall:0})}}else await store.del(e.id)}}
         setTimeout(()=>{try{syncMirrors()}catch(e){}},2500)}
       await FS.doc(`lesen/${l.rc}/wuensche/${w.id}`).update({status:yes?"angenommen":"abgelehnt",antwort:ans,entschieden:nowISO()});
       closeSheet();toast(yes?"Angenommen und eingetragen ✓":"Abgelehnt");
@@ -4371,6 +4404,7 @@ function newWish(){
   let art="Ferien";const t0=today;
   const draw=()=>{sheet("Wunsch äußern",`<p class="hint">Wann hättest du ${esc(PEOPLE[0]?PEOPLE[0][1]:"ihn")} gern bei dir? Die Familie bekommt den Wunsch angezeigt und antwortet dir hier.</p>
     <div class="seg" style="--n:3">${WART.map(a=>`<button class="typ" data-wa="${a}" aria-pressed="${art===a}">${a}</button>`).join("")}</div>
+    ${art==="🔄 Tausch"?`<label class="f">Diesen Tag gebe ich ab<select id="wGib">${umgTage().map(d=>`<option value="${d}">${WDL[parse(d).getDay()]}, ${fmt(d)} ${d.slice(0,4)}</option>`).join("")||`<option value="">– kein geplanter Tag gefunden –</option>`}</select></label><p class="hint" style="margin:0">Dafür hätte ich ihn gern:</p>`:""}
     <div class="row2"><label class="f">Von<input type="date" id="wVon" value="${t0}"></label><label class="f">Bis (optional)<input type="date" id="wBis"></label></div>
     <label class="f">Nachricht<input id="wTxt" maxlength="300" placeholder="z. B. 2. Weihnachtsfeiertag bei Oma, Geburtstagsfeier, Zoo-Besuch"></label>
     <div class="actions"><button class="btn" id="wSend">Wunsch senden</button><button class="btn ghost" id="wCancel">Abbrechen</button></div>`);
@@ -4379,7 +4413,8 @@ function newWish(){
     document.getElementById("wSend").onclick=async()=>{
       const von=document.getElementById("wVon").value,bis=document.getElementById("wBis").value,text=document.getElementById("wTxt").value.trim().slice(0,300);
       if(!von){toast("Bitte ein Datum wählen");return}if(bis&&bis<von){toast("„Bis“ liegt vor „Von“");return}
-      try{await FSR.collection(`lesen/${READER_RC}/wuensche`).add({von,bis:bis||"",art,text,status:"offen",erstellt:nowISO()});closeSheet();toast("Wunsch gesendet ✓")}
+      const gibEl=document.getElementById("wGib"),gibAb=gibEl?gibEl.value:"";if(art==="🔄 Tausch"&&!gibAb){toast("Bitte den Tag wählen, den du abgibst");return}
+      try{await FSR.collection(`lesen/${READER_RC}/wuensche`).add({von,bis:bis||"",art,text,status:"offen",erstellt:nowISO(),...(gibAb?{gibAb}:{})});closeSheet();toast(gibAb?"Tausch-Vorschlag gesendet ✓":"Wunsch gesendet ✓")}
       catch(e){console.warn(e);toast("Senden hat nicht geklappt. Bitte später nochmal versuchen.")}
     };
   };draw();
@@ -5232,6 +5267,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-12e",d:"2026-12-12",t:"🔄 Tausch-Vorschläge & 🎉 Jahresrückblick",items:["Über den Lese-Link kann ein Umgangstag gegen einen anderen Tag getauscht werden: Tag abgeben + Wunschtag wählen. Beim Annehmen ändert sich der Kalender automatisch.","Jahresrückblick: Termine, Ausflüge, Urlaubstage, Arbeitsstunden und die Sterne der Kinder – im Dezember unter „Familie“ und an Silvester automatisch."]},
   {v:"2026-12-12d",d:"2026-12-12",t:"🔐 Ende-zu-Ende-Verschlüsselung",items:["Neu in den Einstellungen: Verschlüsselung einschalten. Dann werden alle Inhalte auf dem Handy verschlüsselt, bevor sie gespeichert werden – weder Google noch der Betreiber können sie lesen.","Neue Geräte bekommen den Familienschlüssel automatisch und sicher von einem Elternhandy. Für den Notfall gibt es einen Sicherungsschlüssel."]},
   {v:"2026-12-12c",d:"2026-12-12",t:"🛡️ Datenschutz 2.0",items:["Der Betreiber kann fremde Kalender nicht mehr lesen – nur noch nach einer Sperre wegen Missbrauch löschen.","Löschfristen laufen jetzt automatisch: Fehlerberichte nach 6 Monaten, Support-Nachrichten nach 12 Monaten, Messdaten der Lernspiele nach 30 Tagen.","Neue Datenschutzerklärung mit Kontakt-E-Mail, Kinderdaten und allen neuen Funktionen."]},
   {v:"2026-12-12b",d:"2026-12-12",t:"🔍 Selbstständigkeits-Check & Bestanden-Animation",items:["Bei jeder Lernspiel-Runde schätzt die App, ob das Kind allein gespielt hat: App verlassen, eingefügte Antworten, unmöglich schnelle Antworten, „vorgesagt“-Tippmuster und plötzliche Leistungssprünge.","Eltern sehen beim Bestätigen 🟢 wahrscheinlich allein · 🟡 unklar · 🔴 vermutlich mit Hilfe – mit Gründen. Das Kind sieht davon nichts, es gibt keinen automatischen Abzug.","🎉 Nach jeder bestandenen Runde: 10 Sekunden Feier-Animation mit dem eigenen Drachen (überspringbar)."]},
