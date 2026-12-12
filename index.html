@@ -76,6 +76,13 @@ html{-webkit-text-size-adjust:100%}:root{padding-top:env(safe-area-inset-top,0px
 @keyframes bstPuls{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
 @keyframes bstZeit{from{width:100%}to{width:0}}
 .bstani.kurz .bst-drache,.bstani.kurz .bst-gross,.bstani.kurz .bst-sterne i{animation:none;opacity:1}
+.pinfo{font-size:.85rem;opacity:.8;margin:0 0 8px}.pschnell{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;scrollbar-width:none}.pschnell button{flex:0 0 auto;font-size:24px;width:46px;height:46px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
+.pwand{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.pzettel{position:relative;background:var(--pf);color:#2a2410;border-radius:4px 4px 14px 4px;padding:12px 10px 8px;box-shadow:0 3px 8px rgba(0,0,0,.25);transform:rotate(-.6deg);display:flex;flex-direction:column;gap:6px;min-height:96px}
+.pzettel:nth-child(even){transform:rotate(.7deg)}.pzettel.oben{outline:2px solid #e5484d;outline-offset:-2px}.pnadel{position:absolute;top:-10px;right:8px;font-size:20px}
+.ptext{white-space:pre-wrap;word-break:break-word;font-size:1.02rem;line-height:1.35;flex:1}.ptext.gross{font-size:42px;text-align:center;line-height:1.1}
+.pfuss{display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:.72rem;opacity:.85}.pbtns{display:flex;gap:2px}.pbtns button{background:rgba(0,0,0,.08);border:0;border-radius:8px;min-width:32px;min-height:32px;font-size:15px}
+.pfarben{display:flex;gap:10px;margin:8px 0}.pfarben button{width:40px;height:40px;border-radius:50%;border:2px solid rgba(0,0,0,.2)}.pfarben button[aria-pressed="true"]{outline:3px solid var(--accent);outline-offset:2px}
 .karte .kwelt{display:flex;justify-content:space-between;align-items:center;margin:2px 2px 6px}.ksvg{width:100%;height:auto;display:block}
 .kdrache{filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}.kdrache.hupf{animation:khupf .7s ease 3;transform-box:fill-box;transform-origin:center}@keyframes khupf{50%{transform:translateY(-10px) scale(1.15)}}
 .knext{margin:6px 2px;font-size:1.02rem}.kquest{border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px}.kquest.fertig{border-color:#f5b301;background:rgba(245,179,1,.1)}
@@ -988,9 +995,9 @@ let verhLogs=[],umfragen=[],umfAntw=[],tasks=[],taskLogs=[],rewards=[],redeems=[
 function splitData(all){
   _ALL=all;
   if(KID){const ok=p=>p===KID||(KIDGEM&&p==="gemeinsam");
-    all=all.filter(e=>{const t=e.typ;if(t==="sicherung")return false;if(t==="belohnung")return true;if(t==="aufgabe"||t==="erledigt"||t==="einloesung"||t==="geld"||t==="wunsch"||t==="umfrage")return e.person===KID;return ok(e.person)})}
+    all=all.filter(e=>{const t=e.typ;if(t==="sicherung")return false;if(t==="belohnung"||t==="pinn")return true;if(t==="aufgabe"||t==="erledigt"||t==="einloesung"||t==="geld"||t==="wunsch"||t==="umfrage")return e.person===KID;return ok(e.person)})}
   entries=all.filter(e=>!e.typ||CAL_TYPES.includes(e.typ));
-  tasks=all.filter(e=>e.typ==="aufgabe");
+  tasks=all.filter(e=>e.typ==="aufgabe");pinnListe=all.filter(e=>e.typ==="pinn");
   taskLogs=all.filter(e=>e.typ==="erledigt"&&!e.umfrage&&e.aufgabe!=="verhalten");verhLogs=all.filter(e=>e.typ==="erledigt"&&e.aufgabe==="verhalten");umfragen=all.filter(e=>e.typ==="umfrage");umfAntw=all.filter(e=>e.typ==="erledigt"&&e.umfrage);
   rewards=all.filter(e=>e.typ==="belohnung");
   redeems=all.filter(e=>e.typ==="einloesung");
@@ -999,7 +1006,7 @@ function splitData(all){
   einkauf=all.filter(e=>e.typ==="einkauf");essen=all.filter(e=>e.typ==="essen");infos=all.filter(e=>e.typ==="info");
   setTimeout(umfPopup,1600);
   if(!KID&&!READONLY&&DATA_READY){clearTimeout(window.__abzT);window.__abzT=setTimeout(runAbzug,4000)}
-  {const ft=document.querySelector('.tabs [data-view="familie"]');if(ft){ft.classList.toggle("hasbadge",!KID&&umfNeu()>0);ekLeucht(ft)}}
+  {const ft=document.querySelector('.tabs [data-view="familie"]');if(ft){ft.classList.toggle("hasbadge",!KID&&(umfNeu()>0||pinnNeu()>0));ekLeucht(ft)}}
   const tb=document.querySelector('[data-view="sterne"]');if(tb)tb.classList.toggle("hasbadge",!KID&&ROLE!=="lesen"&&pendingCount()>0);
 }
 const nurInfo=l=>/^(spiel-|ha-)/.test(String(l.aufgabe||""))&&!+l.sterne;
@@ -1739,6 +1746,7 @@ function renderStars(){
     ${frOffen.length?THEMEN.filter(x=>x[0]!=="pflicht").map(([k,ic,nm])=>{const ts=frOffen.filter(t=>taskThema(t)===k);if(!ts.length)return"";
       return `<div class="kgrp"><div class="kgrpk"><span class="kgi">${ic}</span><b>${esc(nm)}</b><span class="meta">${ts.length} ${ts.length===1?"Aufgabe":"Aufgaben"} · ${sF(ts.reduce((a,t)=>a+tW(t),0))} ⭐</span></div><div class="tasklist">${ts.map(row).join("")}</div></div>`}).join(""):`<p class="hint">${fr.length?"🎉 Alles erledigt für heute! Super!":"Gerade keine Aufgaben mit Sternen."}</p>`}
     ${frFertig.length?`<details class="mehrk kfertig"><summary>✅ Schon erledigt (${frFertig.length})</summary><div class="mehrin tasklist">${frFertig.map(row).join("")}</div></details>`:""}
+    ${pinnHTML()}
     ${karteHTML(KID)}
     ${verhKidHTML()}
     ${geldWahlHTML(KID)}${nachholHTML(KID)}
@@ -1796,7 +1804,7 @@ function renderStars(){
   document.querySelectorAll("[data-radd]").forEach(b=>b.onclick=()=>openRewardSheet(null));
   }
   {const kb=document.getElementById("kpBtn");if(kb)kb.onclick=kidPackSheet}
-  document.getElementById("histBtn").onclick=()=>showHistory(KID||"");wireSpiele();if(KID){wireUmfragen();wireGeldWahl();wireVerhKid();wireSchuleKid();wireKarte(KID)}else{wireVerhEltern();wireSchuleEltern();wireQuestEinst()}wireVerhWoche();wireAbzug();wireBonus();wireLimit();wireHilfen();wireGeld();
+  document.getElementById("histBtn").onclick=()=>showHistory(KID||"");wireSpiele();if(KID){wireUmfragen();wireGeldWahl();wireVerhKid();wireSchuleKid();wireKarte(KID);wirePinn()}else{wireVerhEltern();wireSchuleEltern();wireQuestEinst()}wireVerhWoche();wireAbzug();wireBonus();wireLimit();wireHilfen();wireGeld();
   document.querySelectorAll("[data-rad]").forEach(b=>b.onclick=()=>radDrehen(b.dataset.rad));
   document.querySelectorAll("[data-abzshow]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();showAbz(b.dataset.abzshow)});
   if(KID){setTimeout(neueAbz,900);setTimeout(minusPopup,2000);setTimeout(plusPopup,2600);setTimeout(vhPopup,3200);setTimeout(radAuto,1500)}
@@ -2641,8 +2649,9 @@ function exportStart(p){
 /* Ansicht */
 function renderFamilie(){
   const el=document.getElementById("vOther");
-  el.innerHTML=`<div class="famview">${rbHTML()}${ekHTML()}${umfElternHTML()}${essHTML()}${fahrtenHTML()}${gebHTML()}${infoHTML()}${exportHTML()}</div>`;
+  el.innerHTML=`<div class="famview">${rbHTML()}${pinnHTML()}${ekHTML()}${umfElternHTML()}${essHTML()}${fahrtenHTML()}${gebHTML()}${infoHTML()}${exportHTML()}</div>`;
   {const rb=document.getElementById("rbOpen");if(rb)rb.onclick=()=>rueckblick(+rb.dataset.rbj)}
+  wirePinn();pinnAufraeumen();
   const $=id=>document.getElementById(id);
   if($("ekGo")){const go=async()=>{const v=$("ekIn").value;if(!v.trim())return;$("ekIn").value="";await ekAdd(v)};$("ekGo").onclick=go;$("ekIn").onkeydown=ev=>{if(ev.key==="Enter")go()}}
   el.querySelectorAll("[data-ekq]").forEach(b=>b.onclick=()=>ekAdd(b.dataset.ekq));
@@ -2884,6 +2893,52 @@ function spielStart(sp){
   document.querySelectorAll("[data-sp]").forEach(b=>b.onclick=()=>spielRunde(sp,b.dataset.sp));
   document.getElementById("spX").onclick=closeSheet;
 }
+/* ================= 💬 Familien-Pinnwand (bei aktiver Verschlüsselung Ende-zu-Ende geschützt) ================= */
+let pinnListe=[];
+const PFARB={gelb:"#ffe27a",rosa:"#ffb3c7",gruen:"#b6f0a8",blau:"#a8d8ff"};
+const PSTICK=["❤️","👍","😂","🎉","🙏","😴","🍕","⚽"];
+function pinnSeen(){try{return localStorage.getItem("fk-pinn-seen")||""}catch(e){return""}}
+function pinnNeu(){const s=pinnSeen();return pinnListe.filter(n=>!n._locked&&(n.erstellt||"")>s&&n.ersteller!==MY_UID).length}
+function pinnGesehen(){const m=pinnListe.reduce((a,n)=>(n.erstellt||"")>a?n.erstellt:a,"");if(m)try{localStorage.setItem("fk-pinn-seen",m)}catch(e){}}
+function pinnVon(n){return n.vonName||PNAME[n.person]||"Familie"}
+const pinnZeit=n=>{const d=(n.erstellt||"").slice(0,10),t=(n.erstellt||"").slice(11,16);return (d===today?"heute":d===addDays(today,-1)?"gestern":fmt(d))+(t?" · "+t:"")};
+function pinnHTML(){if(!memberOK&&!KID)return"";const L=[...pinnListe].sort((a,b)=>((b.oben?1:0)-(a.oben?1:0))||String(b.erstellt||"").localeCompare(a.erstellt||"")).slice(0,40),neu=pinnNeu();
+  const card=n=>{if(n._locked)return`<div class="pzettel" style="--pf:#ddd"><span class="meta">🔒 Verschlüsselt – Schlüssel fehlt auf diesem Gerät</span></div>`;
+    const darf=n.ersteller===MY_UID||(!KID&&ROLE!=="lesen"),gross=[...String(n.text||"")].length<=2&&/\p{Extended_Pictographic}/u.test(n.text||"");
+    return `<div class="pzettel${n.oben?" oben":""}" style="--pf:${PFARB[n.farbe]||PFARB.gelb}">${n.oben?'<span class="pnadel">📌</span>':""}
+      <div class="ptext${gross?" gross":""}">${esc(n.text||"")}</div>
+      <div class="pfuss"><span>${esc(pinnVon(n))} · ${pinnZeit(n)}</span><span class="pbtns"><button data-psay="${esc(n.id)}" aria-label="Vorlesen">🔊</button>${!KID&&ROLE!=="lesen"?`<button data-poben="${esc(n.id)}" aria-label="Anheften">${n.oben?"📍":"📌"}</button>`:""}${darf?`<button data-pdel="${esc(n.id)}" aria-label="Löschen">🗑️</button>`:""}</span></div></div>`};
+  const inner=`<div class="pinfo">${e2eAn()?"🔐 Ende-zu-Ende verschlüsselt – nur eure Geräte können das lesen.":KID?"":"💡 Tipp: In den Einstellungen die 🔐 Verschlüsselung einschalten, dann ist die Pinnwand Ende-zu-Ende geschützt."}</div>
+    ${ROLE!=="lesen"?`<div class="pschnell">${PSTICK.map(x=>`<button data-pst="${x}" aria-label="${x} senden">${x}</button>`).join("")}</div><button class="btn" id="pNeu" style="width:100%">✏️ Zettel schreiben${voiceOK()?" / 🎤 sprechen":""}</button>`:""}
+    <div class="pwand">${L.map(card).join("")||`<p class="hint">Noch keine Zettel. Schreib den ersten! 😊</p>`}</div>`;
+  if(KID)return `<details class="mehrk pinnk"${neu?" open":""} id="pinnBox"><summary>💬 Familien-Pinnwand${neu?` <span class="svbadge">${neu} neu</span>`:""}</summary><div class="mehrin">${inner}</div></details>`;
+  return `<section class="famsec pinnsec"><h3 class="sec">💬 Familien-Pinnwand${neu?` <span class="svbadge">${neu} neu</span>`:""}</h3>${inner}</section>`}
+async function pinnPost(text,farbe,oben){text=String(text||"").trim().slice(0,500);if(!text)return;
+  const o={typ:"pinn",person:KID||"gemeinsam",datum:today,text,farbe:farbe||"gelb"};if(oben&&!KID)o.oben=true;
+  try{await store.add(o);toast("📌 Zettel hängt an der Pinnwand");if(navigator.vibrate)try{navigator.vibrate(40)}catch(e){}}catch(e){toast("Senden ging nicht")}}
+function pinnSchreiben(){let farbe=lsGet("fk-pinn-farbe")||"gelb",rec=null;
+  sheet("✏️ Zettel schreiben",`<textarea id="pTx" rows="4" maxlength="500" placeholder="Was möchtest du der Familie sagen?" style="width:100%;font-size:1.1rem"></textarea>
+    ${voiceOK()?`<button class="btn ghost" id="pMic" style="width:100%;margin:6px 0">🎤 Sprechen statt schreiben</button><div id="pLive" class="hint" aria-live="polite"></div>`:""}
+    <div class="pfarben">${Object.entries(PFARB).map(([k,c])=>`<button data-pf="${k}" style="background:${c}" aria-label="Farbe ${k}" aria-pressed="${k===farbe}"></button>`).join("")}</div>
+    ${!KID?`<label class="chk"><input type="checkbox" id="pOben"> 📌 Oben anheften</label>`:""}
+    <div class="actions"><button class="btn" id="pOk">📌 Anheften</button><button class="btn ghost" id="pX">Abbrechen</button></div>`);
+  document.querySelectorAll("[data-pf]").forEach(b=>b.onclick=()=>{farbe=b.dataset.pf;lsSet("fk-pinn-farbe",farbe);document.querySelectorAll("[data-pf]").forEach(x=>x.setAttribute("aria-pressed",x===b))});
+  const mic=document.getElementById("pMic");if(mic)mic.onclick=()=>{try{rec&&rec.abort()}catch(e){}rec=new SRClass();rec.lang="de-DE";rec.interimResults=true;rec.continuous=false;const tx=document.getElementById("pTx"),vor=tx.value?tx.value+" ":"";
+    rec.onresult=ev=>{let t="";for(const r of ev.results)t+=r[0].transcript;tx.value=(vor+t).slice(0,500)};rec.onerror=ev=>{const l=document.getElementById("pLive");if(l)l.textContent=ev.error==="not-allowed"?"Mikrofon ist nicht erlaubt.":"Ich habe nichts gehört. Nochmal?"};
+    rec.onend=()=>{mic.textContent="🎤 Sprechen statt schreiben";const l=document.getElementById("pLive");if(l&&!l.textContent.startsWith("M"))l.textContent=""};mic.textContent="👂 Ich höre zu …";try{rec.start()}catch(e){}};
+  document.getElementById("pX").onclick=()=>{try{rec&&rec.abort()}catch(e){}closeSheet()};
+  document.getElementById("pOk").onclick=async()=>{const t=document.getElementById("pTx").value,ob=document.getElementById("pOben");if(!t.trim()){toast("Der Zettel ist noch leer");return}try{rec&&rec.abort()}catch(e){}closeSheet();await pinnPost(t,farbe,ob&&ob.checked)};
+  setTimeout(()=>{const t=document.getElementById("pTx");if(t&&!KID)t.focus()},200)}
+function wirePinn(){const R=document;
+  const nb=R.getElementById("pNeu");if(nb)nb.onclick=pinnSchreiben;
+  R.querySelectorAll("[data-pst]").forEach(b=>b.onclick=()=>pinnPost(b.dataset.pst,lsGet("fk-pinn-farbe")||"gelb"));
+  R.querySelectorAll("[data-psay]").forEach(b=>b.onclick=()=>{const n=pinnListe.find(x=>x.id===b.dataset.psay);if(n)speak(`${pinnVon(n)} schreibt: ${n.text}`)});
+  R.querySelectorAll("[data-pdel]").forEach(b=>b.onclick=async()=>{if(!await askConfirm("Zettel löschen?","Löschen"))return;try{await store.del(b.dataset.pdel)}catch(e){toast("Löschen ging nicht")}});
+  R.querySelectorAll("[data-poben]").forEach(b=>b.onclick=async()=>{const n=pinnListe.find(x=>x.id===b.dataset.poben);if(!n)return;const {id,_privat,...rest}=n;try{await store.set(id,{...rest,oben:!n.oben})}catch(e){toast("Ging nicht")}});
+  const box=R.getElementById("pinnBox");if(box){if(box.open)pinnGesehen();box.addEventListener("toggle",()=>{if(box.open)pinnGesehen()})}
+  if(!KID&&R.querySelector(".pinnsec"))pinnGesehen()}
+function pinnAufraeumen(){if(KID||ROLE==="lesen"||!memberOK)return;const k="fk-pinn-clean";if(lsGet(k)===today)return;lsSet(k,today);
+  const alt=addDays(today,-60);pinnListe.filter(n=>!n.oben&&!n._locked&&n.datum&&n.datum<alt).slice(0,40).forEach(n=>{try{store.del(n.id)}catch(e){}})}
 /* ================= 🗺️ Abenteuer-Karte & Wochen-Quest ================= */
 const WELTEN=[["🌲","Zauberwald","#3f9b5a","#1f4d2c"],["🏔️","Feuerberge","#d9653b","#5a2414"],["🌊","Kristallsee","#3aa6d9","#123e57"],["🏜️","Goldwüste","#d9a63a","#5a4212"],["🏰","Drachenburg","#9b6bd9","#2e1d4d"]];
 const KST=10,KSTEP=10; // 10 Stationen je Welt, 10 ⭐ je Station
@@ -3360,9 +3415,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.17";const APP_BUILD=170;
+const APP_VER="V1.18";const APP_BUILD=171;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -5392,6 +5447,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-12h",d:"2026-12-12",t:"💬 Familien-Pinnwand",items:["Neue Pinnwand im Familien-Bereich: bunte Zettel schreiben, mit einem Tipp ein Emoji schicken, wichtige Zettel oben anheften.","Kinder sehen die Pinnwand bei ihren Sternen, können jeden Zettel vorlesen lassen (🔊) und per 🎤 sprechen statt schreiben.","Mit eingeschalteter 🔐 Verschlüsselung ist die Pinnwand Ende-zu-Ende geschützt. Alte Zettel (60 Tage, nicht angeheftet) verschwinden automatisch."]},
   {v:"2026-12-12g",d:"2026-12-12",t:"🗺️ Abenteuer-Karte",items:["Der Drache reist mit jedem verdienten Stern über die Karte: alle 10 ⭐ eine neue Station, nach 10 Stationen eine Schatzkiste und eine neue Welt (Zauberwald, Feuerberge, Kristallsee, Goldwüste, Drachenburg).","Wochen-Quest mit Balken: Aufgaben, Lern-Spiele und Hausaufgaben. Geschafft = Wochen-Held-Animation. Das Wochenziel stellen Eltern in den Einstellungen ein.","Neue Abzeichen: 🗺️ Welten-Entdecker und 🛡️ Wochen-Held. Abgehakte Hausaufgaben zählen für den Hausaufgaben-Held."]},
   {v:"2026-12-12f",d:"2026-12-12",t:"🎒 Schul-Bereich",items:["Neuer Reiter „Schule“: Stundenplan pro Wochentag, Hausaufgaben und Tests/Klassenarbeiten eintragen.","Kinder sehen „🎒 Ranzen packen“ mit den Fächern für morgen, offene Hausaufgaben zum Abhaken (mit 🔊 Vorlesen) und einen Countdown bis zum nächsten Test.","Übungswörter: Falsch geschriebene Wörter aus dem Deutsch-Detektiv werden gesammelt und können mit Vorlesen geübt werden. Nach 2× richtig ist ein Wort geschafft."]},
   {v:"2026-12-12e",d:"2026-12-12",t:"🔄 Tausch-Vorschläge & 🎉 Jahresrückblick",items:["Über den Lese-Link kann ein Umgangstag gegen einen anderen Tag getauscht werden: Tag abgeben + Wunschtag wählen. Beim Annehmen ändert sich der Kalender automatisch.","Jahresrückblick: Termine, Ausflüge, Urlaubstage, Arbeitsstunden und die Sterne der Kinder – im Dezember unter „Familie“ und an Silvester automatisch."]},
