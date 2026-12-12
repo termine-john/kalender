@@ -58,6 +58,17 @@ html{-webkit-text-size-adjust:100%}:root{padding-top:env(safe-area-inset-top,0px
 :root[data-theme="nacht"] .btn{border-radius:14px;font-weight:700}
 :root[data-theme="nacht"] .tabs{border-radius:16px}
 *{box-sizing:border-box}
+.dblk.vorbei{opacity:.45;filter:saturate(.6)}
+.dblk.laeuft{box-shadow:0 0 0 2px #f5b301,0 0 12px rgba(245,179,1,.5)}
+.badge.clash{background:rgba(255,135,135,.18);color:var(--imp)}
+.wchip{display:inline-flex;align-items:center;gap:2px;font-size:.78rem;font-weight:700;margin-right:6px;white-space:nowrap}
+.wchip small{font-weight:600;opacity:.75}
+.wchip.gross{font-size:.9rem;margin-left:6px}
+.prep{display:inline-block;margin-top:2px;color:var(--muted)}
+.wvliste{display:grid;gap:8px;max-height:60vh;overflow:auto}
+.wvtag{border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.wvkopf{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px}
+.wvtag ul{margin:2px 0 0;padding-left:0;list-style:none;font-size:.92rem}.wvtag li{margin:2px 0}.wvtag li.imp{font-weight:700}
 body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.4;
   padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));padding-block:12px 96px}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
@@ -418,8 +429,8 @@ body.offline .appbar{box-shadow:0 0 0 3px #d98a00}
 .dband.urlaub{color:var(--vac);background:color-mix(in srgb,var(--vac-bg) 70%,transparent)}
 .dband.ferien{color:#2f8fd8;background:rgba(124,196,245,.18)}
 .dband.imp{border:2px solid var(--imp)}
-.dnow{position:absolute;left:0;right:0;border-top:2px solid var(--imp);z-index:3;pointer-events:none}
-.dnow span{position:absolute;left:-44px;top:-9px;background:var(--imp);color:#fff;font-size:.64rem;font-weight:700;padding:1px 4px;border-radius:4px}
+.dnow{position:absolute;left:0;right:0;border-top:3px solid #f5b301;box-shadow:0 0 10px rgba(245,179,1,.7);z-index:3;pointer-events:none}
+.dnow span{position:absolute;left:-44px;top:-10px;background:#f5b301;color:#1a1400;font-size:.64rem;font-weight:700;padding:1px 4px;border-radius:4px}
 /* Personenfilter */
 .legend div{cursor:pointer;transition:transform .15s}
 .legend div:active{transform:scale(.96)}
@@ -1198,7 +1209,7 @@ function showSettings(){
     <button class="btn ghost" id="supBtn">💬 Support · Nachricht an den Entwickler</button>
     <button class="btn ghost" id="ideaBtn">💡 Ideen-Wand · Wünsche für die App</button>
     ${IS_ADMIN?'<h4 class="sub">🛠️ Admin</h4>':""}<div id="adminBox"></div>
-    ${ROLE==="schreiben"?`<h4 class="sub">🧩 Bereiche ein- und ausblenden</h4>${modulBox()}`:""}
+    ${ROLE==="schreiben"?`<h4 class="sub">🧩 Bereiche ein- und ausblenden</h4>${modulBox()}${wetterEinst()}`:""}
     <h4 class="sub">🎨 Darstellung & Sprache</h4>
     ${langSelect()}
     <div class="rw">
@@ -1227,7 +1238,7 @@ function showSettings(){
     <p class="hint">Löscht alle Einträge und Namen dieses Kalenders für alle Beteiligten. Das lässt sich nicht rückgängig machen.</p>
     <div class="setend"></div><p class="hint"><a href="datenschutz.html">Datenschutz, Impressum & Nutzungshinweise</a></p>
     <div class="actions"><button class="btn danger" id="disc">Auf diesem Handy trennen</button><button class="btn ghost" id="setClose">Schließen</button></div>`);
-  setGruppen();wireModule();
+  setGruppen();wireModule();wireWetter();
   document.getElementById("exp").onclick=exportICS;wireReadLinks();wireBackups();
   {const ib=document.getElementById("installSet");if(ib)ib.onclick=()=>{closeSheet();setTimeout(installApp,200)}}
   wireLang();document.getElementById("premBtn").onclick=()=>{closeSheet();setTimeout(showPremium,200)};
@@ -2542,6 +2553,10 @@ function icsEvent(e){
   else{L.push(`DTSTART;VALUE=DATE:${icsD(e.datum)}`);L.push(`DTEND;VALUE=DATE:${icsD(addDays(e.endDatum&&e.endDatum>e.datum?e.endDatum:e.datum,1))}`)}
   if(e.typ==="geburtstag")L.push("RRULE:FREQ=YEARLY");
   const ft=fahrtTxt(e);if(ft)L.push(`DESCRIPTION:${icsEsc(ft)}`);
+  const alarm=(trig,txt)=>L.push("BEGIN:VALARM","ACTION:DISPLAY",`DESCRIPTION:${icsEsc(txt)}`,`TRIGGER:${trig}`,"END:VALARM");
+  if(e.typ==="termin"&&e.von)alarm("-PT1H",nm);
+  if(e.wichtig&&e.typ!=="geburtstag")alarm(e.von?"-P1D":"-PT12H","Morgen: "+nm);
+  if(+e.vorlauf>0)alarm(`-P${+e.vorlauf}D`,(e.vorlaufText||vlText(e))+" – "+nm);else if(e.typ==="geburtstag")alarm("-P7D","🎁 Geschenk besorgen – "+nm);
   L.push("END:VEVENT");return L.join("\r\n");
 }
 function icsLaden(list,name){
@@ -2549,7 +2564,7 @@ function icsLaden(list,name){
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/calendar;charset=utf-8"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
 }
 function exportHTML(){
-  return `<section class="famsec"><h3 class="sec">📅 In den Handy-Kalender übernehmen</h3><p class="hint">Lädt die Termine der nächsten 6 Monate als Kalender-Datei. Öffne sie, dann übernimmt dein Handy-Kalender (z. B. Google- oder Apple-Kalender) die Termine mit seinen eigenen Erinnerungen. Änderungen danach werden nicht automatisch übernommen.</p>
+  return `<section class="famsec"><h3 class="sec">📅 In den Handy-Kalender übernehmen</h3><p class="hint">Lädt die Termine der nächsten 6 Monate als Kalender-Datei, mit Erinnerungen (1 Std. vorher, bei ❗ wichtigen Terminen schon am Vortag). Öffne sie, dann übernimmt dein Handy-Kalender (z. B. Google- oder Apple-Kalender) die Termine mit seinen eigenen Erinnerungen. Änderungen danach werden nicht automatisch übernommen.</p>
     <div class="nameq"><button data-ics="">Alle</button>${persons().map(([k,n])=>`<button data-ics="${k}">${esc(n)}</button>`).join("")}<button data-ics="gemeinsam">Gemeinsam</button></div></section>`;
 }
 function exportStart(p){
@@ -3120,9 +3135,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.10";const APP_BUILD=163;
+const APP_VER="V1.11";const APP_BUILD=164;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -3893,9 +3908,33 @@ function renderInner(){
   document.getElementById("vOther").hidden=view==="woche";
   document.getElementById("navbar").hidden=view==="ferien"||view==="sterne"||view==="familie";
   if(view==="tag")renderDay();else if(view==="monat")renderMonth();else if(view==="jahr")renderYear();else if(view==="ferien")renderFerien();else if(view==="sterne")renderStars();else if(view==="familie")renderFamilie();else renderWeek();
-  renderMorning();renderNews();renderEve();renderNext();renderRemind();renderWishes();renderPet();kompaktKarten();setTimeout(flashNeu,60);
+  wetterLaden();renderMorning();renderNews();renderEve();renderNext();setTimeout(wochenVorschau,4000);renderRemind();renderWishes();renderPet();kompaktKarten();setTimeout(flashNeu,60);
   {const en=document.getElementById("emptyNote");if(en)en.innerHTML=entries.some(e=>["termin","arbeit","urlaub","geburtstag"].includes(e.typ))?"Tippe in ein Feld, um dort einen Eintrag anzulegen. Arbeitszeiten und Urlaub trägt jeder in seiner eigenen Spalte ein.":"<b>Noch keine Termine.</b> Tippe unten auf <b>+</b> und schreib einfach z. B. „Zahnarzt Dienstag 15 Uhr“."}
 }
+/* ---------- Wetter (Open-Meteo, ohne Anmeldung) ---------- */
+const W_ICON=c=>c===0?"☀️":c<=2?"🌤️":c===3?"☁️":c<=48?"🌫️":c<=57?"🌦️":c<=67?"🌧️":c<=77?"🌨️":c<=82?"🌦️":c<=86?"🌨️":"⛈️";
+const W_TXT=c=>c===0?"sonnig":c<=2?"heiter":c===3?"bewölkt":c<=48?"Nebel":c<=57?"Nieselregen":c<=67?"Regen":c<=77?"Schnee":c<=82?"Regenschauer":c<=86?"Schneeschauer":"Gewitter";
+let WETTER=null,wetterLaedt=false;
+function wetterAn(){return !(typeof FAMCONF!=="undefined"&&FAMCONF&&FAMCONF.wetter===false)}
+function wetterOrt(){const o=typeof FAMCONF!=="undefined"&&FAMCONF&&FAMCONF.ort;return o&&isFinite(+o.lat)&&isFinite(+o.lon)?o:{name:"Berlin",lat:52.52,lon:13.405}}
+function wetterLaden(){if(!wetterAn()||wetterLaedt)return;const o=wetterOrt(),k="fk-wetter-"+(+o.lat).toFixed(2)+","+(+o.lon).toFixed(2);
+  if(!WETTER||WETTER.k!==k){try{const c=JSON.parse(localStorage.getItem(k)||"null");if(c&&c.tage)WETTER={...c,k}}catch(e){}}
+  if(WETTER&&WETTER.k===k&&Date.now()-WETTER.ts<3*3600e3)return;if(!navigator.onLine)return;
+  wetterLaedt=true;fetch(`https://api.open-meteo.com/v1/forecast?latitude=${+o.lat}&longitude=${+o.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FBerlin&forecast_days=16`)
+   .then(r=>r.json()).then(j=>{const d=j&&j.daily;if(!d||!d.time)return;const tage={};d.time.forEach((t,i)=>tage[t]={c:d.weather_code[i],max:Math.round(d.temperature_2m_max[i]),min:Math.round(d.temperature_2m_min[i]),r:d.precipitation_probability_max?d.precipitation_probability_max[i]:null});
+     WETTER={k,ts:Date.now(),tage};try{localStorage.setItem(k,JSON.stringify({ts:WETTER.ts,tage}))}catch(e){}if(!document.querySelector("#sheetHost .sheet"))render()})
+   .catch(()=>{}).finally(()=>{wetterLaedt=false})}
+function wetterTag(day){return wetterAn()&&WETTER&&WETTER.tage&&WETTER.tage[day]||null}
+function wetterChip(day,gross){const w=wetterTag(day);if(!w)return"";return `<span class="wchip${gross?" gross":""}" title="${esc(W_TXT(w.c))}${w.r!=null?" · Regen "+w.r+" %":""}">${W_ICON(w.c)} ${w.max}°<small>/${w.min}°</small></span>`}
+function wetterTipp(day){const w=wetterTag(day);if(!w)return"";const t=[];if(w.r!=null&&w.r>=60||(w.c>=51&&w.c<=67)||(w.c>=80&&w.c<=82))t.push("☔ Regenjacke oder Schirm");if((w.c>=71&&w.c<=77)||(w.c>=85&&w.c<=86))t.push("❄️ Winterschuhe");if(w.max<=3)t.push("🧤 Mütze & Handschuhe");if(w.c>=95)t.push("⛈️ Gewitter – lieber drinnen");if(w.max>=28)t.push("🧴 Sonnencreme & Trinken");return t.join(" · ")}
+function wetterEinst(){if(ROLE!=="schreiben")return"";const o=wetterOrt();return `<h4 class="sub">🌤️ Wetter im Kalender</h4>
+  <label class="pick" style="justify-content:space-between"><span>Wetter anzeigen<br><small class="hint">Symbol und Temperatur bei jedem Tag, Tipps am Vorabend</small></span><input type="checkbox" id="wAn" ${wetterAn()?"checked":""}></label>
+  <div class="nameq"><input id="wOrt" maxlength="60" value="${esc(o.name||"")}" placeholder="Ort, z. B. Berlin" style="flex:1"><button id="wOk">Ort speichern</button></div>`}
+function wireWetter(){const a=document.getElementById("wAn");if(a)a.onchange=async()=>{try{await store.conf({wetter:a.checked});FAMCONF=FAMCONF||{};FAMCONF.wetter=a.checked;if(a.checked)wetterLaden();render();toast(a.checked?"🌤️ Wetter an":"Wetter aus")}catch(e){toast("Speichern ging nicht")}};
+  const b=document.getElementById("wOk");if(b)b.onclick=async()=>{const n=document.getElementById("wOrt").value.trim().slice(0,60);if(!n)return;
+    try{const j=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(n)}&count=1&language=de&format=json`).then(r=>r.json());const x=j&&j.results&&j.results[0];
+      if(!x){toast("Ort nicht gefunden");return}const o={name:String(x.name).slice(0,60),lat:+(+x.latitude).toFixed(3),lon:+(+x.longitude).toFixed(3)};
+      await store.conf({ort:o});FAMCONF=FAMCONF||{};FAMCONF.ort=o;WETTER=null;wetterLaden();toast("✅ Wetter für "+o.name)}catch(e){toast("Gerade keine Verbindung")}}}
 /* ---------- Tagesübersicht (Zeitstrahl) ---------- */
 const HPX=52;
 const toMin=t=>{const[h,m]=String(t||"0:0").split(":").map(Number);return h*60+(m||0)};
@@ -3910,8 +3949,9 @@ function renderDay(){
   for(const e of timed){const a=toMin(e.von),b=e.bis?toMin(e.bis):a+60;startH=Math.min(startH,Math.floor(a/60));endH=Math.max(endH,b<a?24:Math.ceil(b/60))}
   endH=Math.min(24,Math.max(endH,startH+1));
   const fe=feierOf(day),fr=ferienOf(day),pp=papaOf(day);
-  const badges=[pp?`<span class="badge papa">${UMG_TXT()}</span>`:"",fe?`<span class="badge feier">${esc(fe)}</span>`:"",fr?`<span class="badge fer">${esc(fr)}</span>`:""].join("");
-  const cols=PEOPLE.map(([k])=>k);
+  const nClash=dayClashIds(list,day).size;
+  const badges=[pp?`<span class="badge papa">${UMG_TXT()}</span>`:"",fe?`<span class="badge feier">${esc(fe)}</span>`:"",fr?`<span class="badge fer">${esc(fr)}</span>`:"",nClash?`<span class="badge clash">⚠️ Überschneidung</span>`:"",wetterChip(day,true)].join("");
+  const cols=PEOPLE.map(([k])=>k);const nowM=day===today?new Date().getHours()*60+new Date().getMinutes():-1;
   const lab=e=>e.typ==="geburtstag"?bdayLabel(e,day):e.typ==="arbeit"?`Arbeit${e.titel&&e.titel!=="Arbeit"?" · "+e.titel:""}`:isGanz(e.typ)?`${TYPN[e.typ]}${e.titel?" · "+e.titel:""}`:e.titel;
   // Ganztägige Termine/Urlaub als Band durch die ganze Spalte, Geburtstage bleiben oben
   const bands=allday.filter(e=>e.typ!=="geburtstag");
@@ -3928,7 +3968,7 @@ function renderDay(){
     const n=Math.max(1,lanes.length);
     for(const x of ev){const top=(x.a-startH*60)/60*HPX,h=Math.max(26,(x.b-x.a)/60*HPX-3);
       const cls=x.e.typ==="termin"?x.e.person:x.e.typ;
-      blocks+=`<button class="dblk ${cls}${x.e.wichtig?" imp":""}" data-id="${esc(x.e.id)}" style="top:${top}px;height:${h}px;left:calc(${ci} * var(--cw) + ${x.l} * var(--cw) / ${n} + 2px);width:calc(var(--cw) / ${n} - 4px)"><span class="t">${x.e.von}${x.e.bis?"–"+x.e.bis:""}</span><span class="chip-label">${esc(lab(x.e))}</span></button>`}
+      blocks+=`<button class="dblk ${cls}${x.e.wichtig?" imp":""}${nowM>=0&&x.b<=nowM?" vorbei":nowM>=0&&x.a<=nowM?" laeuft":""}" data-id="${esc(x.e.id)}" style="top:${top}px;height:${h}px;left:calc(${ci} * var(--cw) + ${x.l} * var(--cw) / ${n} + 2px);width:calc(var(--cw) / ${n} - 4px)"><span class="t">${x.e.von}${x.e.bis?"–"+x.e.bis:""}</span><span class="chip-label">${esc(lab(x.e))}</span></button>`}
   });
   let hours="";for(let h=startH;h<endH;h++)hours+=`<div class="dh" style="top:${(h-startH)*HPX}px"><span>${String(h).padStart(2,"0")}:00</span></div>`;
   let now="";if(day===today){const nm=new Date().getHours()*60+new Date().getMinutes();if(nm>=startH*60&&nm<=endH*60)now=`<div class="dnow" style="top:${(nm-startH*60)/60*HPX}px"><span>${new Date().toTimeString().slice(0,5)}</span></div>`}
@@ -3951,8 +3991,23 @@ function renderDay(){
     openSheet(null,{day,person:col.dataset.person});draft.von=`${hh}:${mm}`;drawSheet();
   };
   const ad=document.querySelector("#vOther .dallday");if(ad)ad.onclick=ev=>{const c=ev.target.closest("[data-id]");if(c&&!READONLY){const e=entries.find(x=>x.id===c.dataset.id);if(e)openSheet(e)}};
-  if(day===today){const n=document.querySelector("#vOther .dnow");if(n)setTimeout(()=>n.scrollIntoView({block:"center"}),50)}
+  if(day===today&&dayScrolled!==today){dayScrolled=today;const n=document.querySelector("#vOther .dnow");if(n)setTimeout(()=>n.scrollIntoView({block:"center"}),50)}
 }
+let dayScrolled="";
+let wvsLauf=0;
+function wochenVorschau(){if(KID||READONLY||annReader()||VORSCHAU||!DATA_READY)return;const now=new Date();if(now.getDay()!==0||now.getHours()<17)return;
+  const mo=addDays(today,1),k="fk-wvs-"+mo;try{if(localStorage.getItem(k))return}catch(e){return}
+  if(document.querySelector("#sheetHost .sheet")){if(++wvsLauf<10)setTimeout(wochenVorschau,5000);return}
+  try{localStorage.setItem(k,"1")}catch(e){}
+  const T=[0,1,2,3,4,5,6].map(i=>addDays(mo,i)),say=[];
+  const html=T.map(day=>{const d=parse(day),l=entries.filter(e=>onDay(e,day)&&!e.ausfall).sort(sortE),pp=papaOf(day),fe=feierOf(day),fr=ferienOf(day);
+    const imp=l.filter(e=>e.wichtig||e.typ==="termin"||e.typ==="geburtstag");if(imp.length)say.push(`${WDL[d.getDay()]}: ${imp.slice(0,3).map(e=>(e.typ==="geburtstag"?"Geburtstag ":"")+(e.titel||TYPN[e.typ])).join(", ")}.`);
+    return `<div class="wvtag"><div class="wvkopf"><b>${WDL[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}.</b>${wetterChip(day)}${pp?`<span class="badge papa">${UMG_TXT()}</span>`:""}${fe?`<span class="badge feier">${esc(fe)}</span>`:""}${fr?`<span class="badge fer">${esc(fr)}</span>`:""}</div>
+      ${l.length?`<ul>${l.map(e=>`<li${e.wichtig?' class="imp"':""}><span class="p-${e.person}" style="background:none">${av(e.person,"av sm")}</span> ${e.wichtig?"❗ ":""}${esc((timeTxt(e)?timeTxt(e)+" ":"")+(e.typ==="arbeit"?"Arbeit"+(e.titel&&e.titel!=="Arbeit"?" · "+e.titel:""):e.typ==="geburtstag"?bdayLabel(e,day):isGanz(e.typ)?TYPN[e.typ]+(e.titel?" · "+e.titel:""):e.titel))}</li>`).join("")}</ul>`:`<p class="meta" style="margin:2px 0">frei 🌿</p>`}</div>`}).join("");
+  sheet("📅 Nächste Woche bei euch",`${TTS_OK?`<button class="btn ghost" id="wvSay" style="width:100%;margin-bottom:8px">🔊 Vorlesen</button>`:""}<div class="wvliste">${html}</div><button class="btn" id="wvOk" style="width:100%;margin-top:10px">👍 Alles klar</button>`);
+  const sb=document.getElementById("wvSay");if(sb)sb.onclick=()=>speak(say.length?"Nächste Woche: "+say.join(" "):"Nächste Woche stehen keine besonderen Termine an.");
+  document.getElementById("wvOk").onclick=closeSheet}
+setInterval(()=>{if(!document.hidden&&view==="tag"&&dayCur===iso(new Date())&&!document.querySelector("#sheetHost .sheet"))try{renderDay()}catch(e){}},60*1000);
 function renderMonth(){
   const m0=parse(monthCur);const y=m0.getFullYear(),m=m0.getMonth();
   document.getElementById("weekLbl").textContent=`${MONL[m]} ${y}`;
@@ -4013,7 +4068,7 @@ function renderWeek(){
     CLASH=dayClashIds(list,day);
     const fe=feierOf(day),fr=ferienOf(day);
     const pp=papaOf(day);
-    html+=`<article class="day${[0,6].includes(d.getDay())?" is-we":""}${list.length?"":" empty"}${day===today?" is-today":""}${fr?" is-fer":""}${pp?" is-papa":""}" id="d-${day}"><div class="day-head"><b>${WDL[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]}${pp?`<span class="badge papa">${UMG_TXT()}</span>`:""}${fe?`<span class="badge feier">${esc(fe)}</span>`:""}${fr?`<span class="badge fer">${esc(fr)}</span>`:""}</b><span>${day===today?"heute · ":""}${list.length?list.length+(list.length===1?" Eintrag":" Einträge"):"frei"}</span></div><div class="cols">`;
+    html+=`<article class="day${[0,6].includes(d.getDay())?" is-we":""}${list.length?"":" empty"}${day===today?" is-today":""}${fr?" is-fer":""}${pp?" is-papa":""}" id="d-${day}"><div class="day-head"><b>${WDL[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]}${pp?`<span class="badge papa">${UMG_TXT()}</span>`:""}${fe?`<span class="badge feier">${esc(fe)}</span>`:""}${fr?`<span class="badge fer">${esc(fr)}</span>`:""}</b><span>${wetterChip(day)}${day===today?"heute · ":""}${list.length?list.length+(list.length===1?" Eintrag":" Einträge"):"frei"}</span></div><div class="cols">`;
     for(const[p] of PEOPLE){
       const cell=list.filter(e=>e.person===p).sort(sortE);
       html+=`<div class="cell" role="button" tabindex="0" data-day="${day}" data-person="${p}" aria-label="${PNAME[p]}, ${fmt(day)}: Eintrag hinzufügen">${cell.map(e=>chipHTML(e,day)).join("")}<span class="plus" aria-hidden="true">+</span></div>`;
@@ -4276,6 +4331,8 @@ document.getElementById("searchBtn").onclick=openSearch;
 
 /* ---------- Vorabend-Hinweis (ab 17 Uhr) ---------- */
 const EVE_HOUR=17;
+const PREP=[[/klassenarbeit|diktat|\btest\b|vokabel/i,"📚 Nochmal üben, Stifte einpacken"],[/kinderarzt|zahnarzt|\barzt|praxis|klinik|physio|ergo|logopäd|impf/i,"💳 Versichertenkarte einpacken"],[/schwimm/i,"🩱 Badesachen & Handtuch"],[/fußball|sport|turnen|training|verein|tanzen/i,"👟 Sporttasche packen"],[/ausflug|wandertag|klassenfahrt|exkursion/i,"🥪 Brotdose & Trinkflasche"],[/elternabend|elterngespräch|sprechtag|sprechstunde|lehrer/i,"📝 Fragen notieren"],[/party|kindergeburtstag|feier/i,"🎁 Geschenk bereitlegen"],[/amt|behörde|termin beim|bürgeramt|jobcenter/i,"📄 Unterlagen & Ausweis bereitlegen"]];
+function prepFor(e){if(e.typ==="arbeit"||isGanz(e.typ))return"";if(e.vorlaufText)return e.vorlaufText;if(e.typ==="geburtstag")return"🎁 Geschenk & Karte";for(const[r,t] of PREP)if(r.test(e.titel||""))return t;return""}
 function renderEve(){
   const box=document.getElementById("eve");if(!box)return;
   const tm=addDays(today,1);let ack=false;try{ack=localStorage.getItem("fk-eve-"+tm)==="1"}catch(e){}
@@ -4283,9 +4340,12 @@ function renderEve(){
   const list=entries.filter(e=>onDay(e,tm)).sort(sortE);const d=parse(tm);
   document.getElementById("eveTitle").textContent=`🌙 Morgen, ${WDL[d.getDay()]} ${d.getDate()}. ${MON[d.getMonth()]}`;
   const extra=[papaOf(tm)?UMG_GROSS():"",feierOf(tm),ferienOf(tm)].filter(Boolean).join(" · ");
-  document.getElementById("eveList").innerHTML=(extra?`<li class="eve-extra">${esc(extra)}</li>`:"")+(list.length?list.map(e=>{
+  const wt=wetterTag(tm),wtip=wetterTipp(tm);
+  const wLine=wt?`<li class="eve-extra">${W_ICON(wt.c)} ${esc(W_TXT(wt.c))}, ${wt.min}° bis ${wt.max}°${wt.r!=null?` · Regen ${wt.r} %`:""}${wtip?`<br><b>${esc(wtip)}</b>`:""}</li>`:"";
+  document.getElementById("eveList").innerHTML=wLine+(extra?`<li class="eve-extra">${esc(extra)}</li>`:"")+(list.length?list.map(e=>{
     const t=timeTxt(e);const lbl=emoP(e)+(e.typ==="geburtstag"?bdayLabel(e,tm):e.typ==="arbeit"?`Arbeit ${t}`:isGanz(e.typ)?TYPN[e.typ]:`${t?t+" ":""}${e.titel}`);
-    return `<li${e.wichtig?' class="imp"':""}><span class="who p-${e.person}" style="background:none">${av(e.person,"av sm")}${esc(PNAME[e.person]||"")}</span><span>${e.wichtig?"❗ ":""}${esc(lbl)}</span></li>`}).join("")
+    const pr=prepFor(e);
+    return `<li${e.wichtig?' class="imp"':""}><span class="who p-${e.person}" style="background:none">${av(e.person,"av sm")}${esc(PNAME[e.person]||"")}</span><span>${e.wichtig?"❗ ":""}${esc(lbl)}${pr?`<br><small class="prep">📋 ${esc(pr)}</small>`:""}</span></li>`}).join("")
     :`<li>Morgen steht nichts im Kalender. 🌿</li>`);
   const first=list.find(e=>e.von&&!isGanz(e.typ)&&e.typ!=="geburtstag");
   if(first&&toMin(first.von)<9*60){const li=document.createElement("li");li.className="eve-extra";li.textContent=`⏰ Früh los: ${PNAME[first.person]} um ${first.von}`;document.getElementById("eveList").appendChild(li)}
@@ -4394,7 +4454,7 @@ function drawSheet(){
         <button class="btn danger" id="delOne">Nur diesen Eintrag</button>
         ${d.serie?`<button class="btn danger" id="delFrom">✂️ Ab hier bis Serienende (${entries.filter(x=>x.serie===d.serie&&x.datum>=d.datum).length})</button><button class="btn danger" id="delSeries">Ganze Serie (${series})</button>`:""}
         <button class="btn ghost" id="delNo">Nein</button></div></div>`
-      :`<button class="btn danger" id="del">Löschen</button>`):""}
+      :`<button class="btn danger" id="del">Löschen</button>`):""}${editId&&!READONLY?`<button class="btn ghost" id="toIcs" type="button">📲 In Handy-Kalender übernehmen</button>`:""}
     ${isEdit?`<button class="btn ghost" id="icsOne" style="width:100%;margin-top:8px">📅 In Handy-Kalender übernehmen</button>`:""}
   </div></div>`;
   const $=id=>document.getElementById(id);
@@ -4436,6 +4496,7 @@ function drawSheet(){
   if($("cont7"))$("cont7").onclick=()=>{read();continueSeries(7)};
   if($("cont14"))$("cont14").onclick=()=>{read();continueSeries(14)};
   if($("cont365"))$("cont365").onclick=()=>{read();continueSeries(365)};
+  if($("toIcs"))$("toIcs").onclick=()=>{const e=entries.find(x=>x.id===editId);if(!e)return;icsLaden([e],`termin-${e.datum}.ics`);toast("📲 Datei öffnen, dann übernimmt der Handy-Kalender den Termin mit Erinnerung")};
   if($("del"))$("del").onclick=async()=>{read();
     if(d.serie&&series>1){confirmDel=true;drawSheet();return}
     if(await askConfirm(`„${d.typ==="geburtstag"?"Geburtstag "+d.titel:d.titel||TYPN[d.typ]}“ wirklich löschen?`)){const id=editId,old=entries.find(x=>x.id===id);await store.del(id);closeSheet();if(old)undoToast("Gelöscht",()=>store.set(id,strip(old)));else toast("Gelöscht")}};
@@ -5025,6 +5086,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-12a",d:"2026-12-12",t:"📅 Kalender: Wetter, Wochenvorschau & mehr",items:["🌤️ Wetter bei jedem Tag (Woche und Tag), mit Tipps am Vorabend wie „Regenjacke“. Ort in den Einstellungen änderbar.","📅 Sonntags ab 17 Uhr: Vorschau auf die nächste Woche, auch zum Vorlesen.","📋 Am Vorabend steht bei Terminen, was vorzubereiten ist (z. B. Versichertenkarte, Sporttasche).","⏱️ Tagesansicht: goldene Jetzt-Linie, laufender Termin leuchtet, vergangene werden blasser, aktualisiert sich jede Minute.","📲 Einzelne Termine direkt in den Handy-Kalender übernehmen, Kalender-Datei jetzt mit Erinnerungen.","⚠️ Überschneidungen werden in der Tagesansicht oben angezeigt."]},
   {v:"2026-12-10b",d:"2026-12-10",t:"🏠 Umgangstage für jede Familie",items:["Unter Sterne → Einstellungen lässt sich festlegen, welches Wort in einem Termin einen Umgangstag markiert (z. B. „Papa“, „Mama“ oder „Oma“).","Alle Texte passen sich an, z. B. „Heute bist du bei Mama“."]},
   {v:"2026-12-10a",d:"2026-12-10",t:"🐞 Fehler behoben",items:["Belohnungen anlegen und bearbeiten speichert wieder zuverlässig."]},
   {v:"2026-12-06d",d:"2026-12-06",t:"🎡 Glücksrad öffnet sich von selbst",items:["Hat John genug Sterne für das Glücksrad, öffnet es sich beim Start der App automatisch.","Behoben: Drehen auf dem Kinder-Handy wurde von der Datenbank abgelehnt."]},
