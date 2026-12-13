@@ -76,6 +76,7 @@ html{-webkit-text-size-adjust:100%}:root{padding-top:env(safe-area-inset-top,0px
 @keyframes bstPuls{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
 @keyframes bstZeit{from{width:100%}to{width:0}}
 .bstani.kurz .bst-drache,.bstani.kurz .bst-gross,.bstani.kurz .bst-sterne i{animation:none;opacity:1}
+.techbox{display:flex;gap:10px;align-items:center;border:2px solid #e5484d;background:rgba(229,72,77,.12);border-radius:14px;padding:10px 12px;margin:8px 0}.techic{font-size:30px}
 .pinfo{font-size:.85rem;opacity:.8;margin:0 0 8px}.pschnell{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;scrollbar-width:none}.pschnell button{flex:0 0 auto;font-size:24px;width:46px;height:46px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
 .pwand{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
 .pzettel{position:relative;background:var(--pf);color:#2a2410;border-radius:4px 4px 14px 4px;padding:12px 10px 8px;box-shadow:0 3px 8px rgba(0,0,0,.25);transform:rotate(-.6deg);display:flex;flex-direction:column;gap:6px;min-height:96px}
@@ -1723,7 +1724,7 @@ function renderStars(){
   let kidH="";
   if(KID){const b=starBalance(KID),zr=rewards.find(r=>r.id===zielGet()),nx=zr&&+zr.kosten>b?zr:rewards.filter(r=>+r.kosten>b).sort((a,b2)=>(+a.kosten)-(+b2.kosten))[0],np=taskLogs.filter(l=>l.offen&&!l.abgelehnt&&!nurInfo(l)).reduce((a,l)=>a+(+l.sterne||0),0);
     const heute=taskLogs.filter(l=>l.person===KID&&l.datum===today&&!l.abgelehnt).reduce((a,l)=>a+(+l.sterne||0),0),noch=vis.filter(t=>t.person===KID&&!logFor(t)).reduce((a,t)=>a+(tW(t)),0);
-    kidH=levelHTML(KID)+`<div class="kidbar">${sternPause(KID)?(manuellAus(KID,today)?`<div class="pausebox">⏸️ <b>Das Sterne-System macht gerade Pause.</b><br>Du musst nichts abhaken, und es werden keine Sterne abgezogen. Deine Sterne bleiben dir erhalten.</div>`:`<div class="pausebox">🏠 <b>Heute bist du ${UMG_TXT()}.</b><br>Das Sterne-System macht Pause: keine Aufgaben, kein Abzug. Morgen geht es weiter!</div>`):""}<b>Hallo ${esc(PNAME[KID]||"")}! 👋</b><div class="kidsum"><span>⭐ Heute verdient<b>+${sF(heute)}</b></span><span>🎯 Noch möglich<b>${sF(noch)}</b></span><span>💰 Kontostand<b>${sF(b)}</b></span></div>${nx?`<div class="pbar"><i style="width:${Math.min(100,Math.round(b/(+nx.kosten)*100))}%"></i></div><span class="meta">${zr&&nx===zr?"🎯 Dein Sparziel":"Nächstes Ziel"}: <b>${esc(nx.titel)}</b> · noch ${sF(+nx.kosten-b)} ⭐</span>`:rewards.length?`<br><span class="meta">Du kannst dir jede Belohnung leisten! 🎉</span>`:""}${np?`<br><span class="meta">⏳ ${np} ⭐ warten noch auf Bestätigung</span>`:""}${limitHTML(KID)}${abzugHTML()}${bonusHTML()}</div>`}
+    kidH=techBanner(KID)+levelHTML(KID)+`<div class="kidbar">${sternPause(KID)?(manuellAus(KID,today)?`<div class="pausebox">⏸️ <b>Das Sterne-System macht gerade Pause.</b><br>Du musst nichts abhaken, und es werden keine Sterne abgezogen. Deine Sterne bleiben dir erhalten.</div>`:`<div class="pausebox">🏠 <b>Heute bist du ${UMG_TXT()}.</b><br>Das Sterne-System macht Pause: keine Aufgaben, kein Abzug. Morgen geht es weiter!</div>`):""}<b>Hallo ${esc(PNAME[KID]||"")}! 👋</b><div class="kidsum"><span>⭐ Heute verdient<b>+${sF(heute)}</b></span><span>🎯 Noch möglich<b>${sF(noch)}</b></span><span>💰 Kontostand<b>${sF(b)}</b></span></div>${nx?`<div class="pbar"><i style="width:${Math.min(100,Math.round(b/(+nx.kosten)*100))}%"></i></div><span class="meta">${zr&&nx===zr?"🎯 Dein Sparziel":"Nächstes Ziel"}: <b>${esc(nx.titel)}</b> · noch ${sF(+nx.kosten-b)} ⭐</span>`:rewards.length?`<br><span class="meta">Du kannst dir jede Belohnung leisten! 🎉</span>`:""}${np?`<br><span class="meta">⏳ ${np} ⭐ warten noch auf Bestätigung</span>`:""}${limitHTML(KID)}${abzugHTML()}${bonusHTML()}</div>`}
   const tlH=tl||'<p class="hint">Noch keine Aufgaben. Leg zum Beispiel „Zimmer aufräumen“ für dein Kind mit 2 Sternen an. Wer eine Aufgabe erledigt, tippt auf den Kreis und bekommt die Sterne.</p>';
   if(KID){
   const b=starBalance(KID),zr=rewards.find(r=>r.id===zielGet()),nx=zr&&+zr.kosten>b?zr:rewards.filter(r=>+r.kosten>b).sort((a,b2)=>(+a.kosten)-(+b2.kosten))[0],np=taskLogs.filter(l=>l.offen&&!l.abgelehnt&&+l.sterne>0).reduce((a,l)=>a+(+l.sterne||0),0);
@@ -1768,6 +1769,7 @@ function renderStars(){
     <div class="svtabs" role="tablist">${SV.map(([k,n])=>`<button role="tab" data-svt="${k}" aria-selected="${k===sv}">${n}${k==="ueb"&&pend.length&&!READONLY?` <span class="svbadge">${pend.length}</span>`:""}</button>`).join("")}</div>
     <div class="svwrap sv-${sv}">
     <section data-sv="ueb">
+      ${persons().filter(([k])=>techWeniger(k)).map(([k])=>techBanner(k)).join("")}
       ${persons().filter(([k])=>manuellAus(k,today)).map(([k,n])=>`<div class="pausebox">⏸️ Das Belohnungssystem von <b>${esc(n)}</b> ist pausiert. Einschalten unter Einstellungen.</div>`).join("")}
       ${leer?`<div class="leer"><b>So startet ihr</b><p class="hint">1. Aufgaben anlegen (oder das fertige Startpaket nehmen) · 2. Belohnungen festlegen · 3. Das Kind hakt ab, ihr bestätigt.</p><button class="btn" data-kp>🎒 Startpaket nutzen</button><button class="btn ghost" data-tadd>+ Eigene Aufgabe</button></div>`:""}
       ${pendH||(leer?"":`<p class="hint">✅ Nichts zu bestätigen.</p>`)}
@@ -1807,7 +1809,7 @@ function renderStars(){
   document.getElementById("histBtn").onclick=()=>showHistory(KID||"");wireSpiele();if(KID){wireUmfragen();wireGeldWahl();wireVerhKid();wireSchuleKid();wireKarte(KID);wirePinn()}else{wireVerhEltern();wireSchuleEltern();wireQuestEinst()}wireVerhWoche();wireAbzug();wireBonus();wireLimit();wireHilfen();wireGeld();
   document.querySelectorAll("[data-rad]").forEach(b=>b.onclick=()=>radDrehen(b.dataset.rad));
   document.querySelectorAll("[data-abzshow]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();showAbz(b.dataset.abzshow)});
-  if(KID){setTimeout(neueAbz,900);setTimeout(minusPopup,2000);setTimeout(plusPopup,2600);setTimeout(vhPopup,3200);setTimeout(radAuto,1500)}
+  if(KID){setTimeout(neueAbz,900);setTimeout(minusPopup,2000);{const ts=document.getElementById("techSay");if(ts)ts.onclick=()=>speak(ohneEmoji(TECH_TXT))}if(techWeniger(KID))setTimeout(techMelden,2200);setTimeout(plusPopup,2600);setTimeout(vhPopup,3200);setTimeout(radAuto,1500)}
   {const tb=document.getElementById("ttsBtn");if(tb)tb.onclick=()=>{if(speechSynthesis.speaking){speechSynthesis.cancel();return}readTasks()}}
   document.getElementById("tAdd").onclick=()=>openTaskSheet(null);
   document.getElementById("rAdd").onclick=()=>openRewardSheet(null);
@@ -2782,10 +2784,11 @@ function fixStars(p){
   document.getElementById("fxX").onclick=closeSheet;
   document.getElementById("fxOk").onclick=async()=>{const nv=Math.max(0,Math.round((+String(document.getElementById("fxN").value).replace(",",".")||0)*2)/2),diff=nv-cur,w=document.getElementById("fxW").value.trim().slice(0,300);
     if(!diff){closeSheet();return}if(!store)return;closeSheet();
-    const titel="✏️ Korrektur"+(w?": "+w:"");
+    const titel="✏️ Korrektur"+(w?": "+w:""),vorher=korrMinus(p,today);
     if(diff>0)await store.add({typ:"erledigt",aufgabe:"korrektur",person:p,sterne:diff,datum:today,titel});
     else await store.add({typ:"einloesung",person:p,kosten:-diff,titel,datum:today});
-    popPerson=p;render();toast(`⭐ ${PNAME[p]} hat jetzt ${sF(nv)} Sterne`)};
+    popPerson=p;render();toast(`⭐ ${PNAME[p]} hat jetzt ${sF(nv)} Sterne`);
+    if(diff<0&&vorher<TECH_GRENZE&&vorher+(-diff)>=TECH_GRENZE)setTimeout(()=>toast(`📵 ${PNAME[p]} bekommt Bescheid: heute Abend ${TECH_MIN} Minuten weniger Technik`),2200)};
 }
 function showHistory(who){
   const P=persons().filter(([k])=>taskLogs.some(l=>l.person===k)||redeems.some(r=>r.person===k));
@@ -3218,6 +3221,15 @@ function showAbz(p){sheet(`🏅 ${esc(PNAME[p]||"")}: Level & Abzeichen`,`${leve
 const WTAG=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
 function minusGrund(r){if(r.verhalten)return `Deine Verhaltensnote am ${WTAG[new Date(r.datum+"T12:00").getDay()]} war eine ${r.note}`;if(r.auto)return `weil du am ${WTAG[new Date(r.datum+"T12:00").getDay()]} ${r.grund==="spiel"?"nicht Mathe und Deutsch geschafft":r.grund==="pflicht"?`deine Pflicht-Aufgaben nicht erledigt${r.fehlt?" ("+r.fehlt+")":""}`:"keine Aufgabe gemacht"} hast`;
   const g=String(r.titel||"").replace(/^✏️\s*Korrektur:?\s*/,"").trim();return g?`Der Grund: ${g}`:"Es wurde kein Grund eingetragen. Frag "+ELT()+"."}
+/* 📵 Technik-Abzug: ab 4 manuell abgezogenen Sternen an einem Tag gibt es abends 30 Minuten weniger Technik */
+const TECH_GRENZE=4,TECH_MIN=30;
+const korrMinus=(p,d)=>redeems.filter(r=>r.person===p&&r.datum===d&&+r.kosten>0&&!r.auto&&!r.verhalten&&/^✏️\s*Korrektur/.test(r.titel||"")).reduce((a,r)=>a+(+r.kosten||0),0);
+const techWeniger=(p,d)=>korrMinus(p,d||today)>=TECH_GRENZE?TECH_MIN:0;
+const TECH_TXT=`Heute Abend darfst du ${TECH_MIN} Minuten weniger Technik benutzen (Handy, Tablet, Fernseher, Konsole).`;
+function techBanner(p){return techWeniger(p)?`<div class="techbox"><span class="techic">📵</span><div><b>Heute Abend ${TECH_MIN} Minuten weniger Technik</b><br><span class="meta">${KID?"Weil dir heute "+sF(korrMinus(p,today))+" Sterne abgezogen wurden.":`${esc(PNAME[p]||"")}: heute ${sF(korrMinus(p,today))} Sterne abgezogen.`}</span></div>${KID?`<button class="umfhoer klein" id="techSay" aria-label="Vorlesen">🔊</button>`:""}</div>`:""}
+function techMelden(){if(!KID||!techWeniger(KID))return;const k="fk-tech-"+KID+"-"+today;try{if(localStorage.getItem(k))return;localStorage.setItem(k,"1")}catch(e){}
+  try{if("Notification" in window&&Notification.permission==="granted"&&navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification("📵 Heute weniger Technik",{body:TECH_TXT,tag:"tech-"+today,icon:"icon-192.png",vibrate:[200,100,200]})).catch(()=>{})}catch(e){}
+  try{if(navigator.vibrate)navigator.vibrate([200,100,200])}catch(e){}}
 const minusIst=r=>r.person===KID&&+r.kosten>0&&(r.auto||r.verhalten||/^✏️\s*Korrektur/.test(r.titel||""));
 const ohneEmoji=t=>String(t).replace(/[\p{Extended_Pictographic}️]/gu,"").replace(/\s+/g," ").trim();
 function plusPopup(){if(!KID||!DATA_READY)return;let seen=null;try{seen=JSON.parse(localStorage.getItem("fk-nachhol")||"null")}catch(e){}
@@ -3235,9 +3247,11 @@ function minusPopup(){
   if(document.querySelector("#sheetHost .sheet"))return setTimeout(minusPopup,3000);
   const summe=neu.reduce((a,r)=>a+(+r.kosten||0),0);
   const satz=r=>`${+r.kosten===1?"Dir wurde 1 Stern":`Dir wurden ${sF(+r.kosten)} Sterne`} abgezogen${r.auto?", ":". "}${minusGrund(r)}.`;
-  const vorlesen=()=>speak(ohneEmoji(neu.map(satz).join(" ")+" Du kannst dir die Sterne mit Aufgaben wieder verdienen."));
+  const tech=neu.some(r=>r.datum===today&&!r.auto&&!r.verhalten)&&techWeniger(KID);if(tech)techMelden();
+  const vorlesen=()=>speak(ohneEmoji(neu.map(satz).join(" ")+(tech?" "+TECH_TXT:"")+" Du kannst dir die Sterne mit Aufgaben wieder verdienen."));
   sheet("⭐ Sterne abgezogen",`<div class="umf"><div class="umfkopf"><b>${summe===1?"1 Stern":sF(summe)+" Sterne"} weniger</b><button class="umfhoer" id="miHoer" aria-label="Vorlesen">🔊</button></div>
     ${neu.map(r=>`<div class="minus"><b>−${sF(+r.kosten)} ⭐</b> <span class="meta">${fmt(r.datum)}</span><br>${esc(r.auto?"Weil"+minusGrund(r).slice(4):minusGrund(r))}</div>`).join("")}
+    ${neu.some(r=>r.datum===today&&!r.auto&&!r.verhalten)&&techWeniger(KID)?`<div class="techbox"><span class="techic">📵</span><div><b>Heute Abend ${TECH_MIN} Minuten weniger Technik</b></div></div>`:""}
     <p class="hint" style="margin:0">Du kannst dir die Sterne mit Aufgaben wieder verdienen. 💪</p></div>
     <button class="btn" id="miOk" style="width:100%;margin-top:10px">Verstanden</button>`);
   document.getElementById("miHoer").onclick=vorlesen;
@@ -3415,9 +3429,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.19";const APP_BUILD=172;
+const APP_VER="V1.20";const APP_BUILD=173;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -5454,6 +5468,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-13a",d:"2026-12-13",t:"📵 Weniger Technik",items:["Ziehen Eltern einem Kind an einem Tag von Hand 4 oder mehr Sterne ab (✏️ Korrektur), bekommt das Kind sofort Bescheid: heute Abend 30 Minuten weniger Technik.","Der Hinweis erscheint groß im Kinder-Bereich, wird vorgelesen und – wenn erlaubt – als Handy-Benachrichtigung angezeigt. Eltern sehen ihn in der Übersicht."]},
   {v:"2026-12-12i",d:"2026-12-12",t:"📱 Android-App",items:["Den Familienplaner gibt es jetzt als echte Android-App (APK) mit eigenem Symbol und ohne Adressleiste. Download unter Einstellungen → 📱 Android-App."]},
   {v:"2026-12-12h",d:"2026-12-12",t:"💬 Familien-Pinnwand",items:["Neue Pinnwand im Familien-Bereich: bunte Zettel schreiben, mit einem Tipp ein Emoji schicken, wichtige Zettel oben anheften.","Kinder sehen die Pinnwand bei ihren Sternen, können jeden Zettel vorlesen lassen (🔊) und per 🎤 sprechen statt schreiben.","Mit eingeschalteter 🔐 Verschlüsselung ist die Pinnwand Ende-zu-Ende geschützt. Alte Zettel (60 Tage, nicht angeheftet) verschwinden automatisch."]},
   {v:"2026-12-12g",d:"2026-12-12",t:"🗺️ Abenteuer-Karte",items:["Der Drache reist mit jedem verdienten Stern über die Karte: alle 10 ⭐ eine neue Station, nach 10 Stationen eine Schatzkiste und eine neue Welt (Zauberwald, Feuerberge, Kristallsee, Goldwüste, Drachenburg).","Wochen-Quest mit Balken: Aufgaben, Lern-Spiele und Hausaufgaben. Geschafft = Wochen-Held-Animation. Das Wochenziel stellen Eltern in den Einstellungen ein.","Neue Abzeichen: 🗺️ Welten-Entdecker und 🛡️ Wochen-Held. Abgehakte Hausaufgaben zählen für den Hausaufgaben-Held."]},
