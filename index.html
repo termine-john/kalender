@@ -317,6 +317,9 @@ html.kidmode #tAdd,html.kidmode #rAdd,html.kidmode #kpBtn,html.kidmode [data-rwe
 .spin{font-size:2rem;font-weight:800;text-align:center;border:2px solid var(--line);border-radius:14px;padding:6px;margin:0 auto 10px;max-width:180px;min-height:1.5em;background:var(--surface)}
 .keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:320px;margin:0 auto}.keypad button,.spopts button{font:inherit;font-size:1.5rem;font-weight:700;padding:12px 0;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:inherit}.keypad .kok{background:#5fd38d;color:#06301a;border-color:transparent}
 .sptts{display:flex;justify-content:center;align-items:center;gap:12px;margin:-4px 0 12px;font-size:13px}.sptts button{font:inherit;font-weight:700;padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:inherit}.sptts label{display:flex;gap:4px;align-items:center;opacity:.8}
+button,a,.btn,input,select,label{touch-action:manipulation}
+.sheet,.spiel,.keypad,.spopts,.sptext{touch-action:manipulation}.keypad button,.spopts button{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.sptext input,.sheet input,.sheet textarea,.sheet select{font-size:max(16px,1em)}
 .spopts{display:grid;gap:10px}.spopts button{font-size:1.3rem;padding:14px 8px}.spfb{text-align:center;min-height:3em;margin-top:10px}
 #spLim{font:inherit;padding:2px 6px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:inherit}
 .thema{border:1px solid var(--line);border-radius:16px;margin:0 0 10px;background:var(--surface);overflow:hidden}
@@ -3430,9 +3433,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.22";const APP_BUILD=175;
+const APP_VER="V1.23";const APP_BUILD=176;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -4173,8 +4176,10 @@ document.addEventListener("click",ev=>{const f=ev.target.closest("[data-filter]"
 document.addEventListener("keydown",ev=>{if((ev.key==="Enter"||ev.key===" ")&&ev.target.dataset&&ev.target.dataset.filter){ev.preventDefault();setFilter(ev.target.dataset.filter)}});
 /* Während eines Lernspiels nichts im Hintergrund neu aufbauen – sonst ruckelt das Spiel */
 let SPIEL_AKTIV=false,RENDER_WARTET=false;
-function spielBelegt(){SPIEL_AKTIV=true}
-function spielFrei(){if(!SPIEL_AKTIV)return;SPIEL_AKTIV=false;if(RENDER_WARTET){RENDER_WARTET=false;setTimeout(()=>{try{render()}catch(e){}},80)}}
+const VP_NORMAL="width=device-width,initial-scale=1,viewport-fit=cover";
+function zoomSperre(an){const m=document.querySelector('meta[name="viewport"]');if(m)m.setAttribute("content",an?VP_NORMAL+",maximum-scale=1,user-scalable=no":VP_NORMAL)}
+function spielBelegt(){SPIEL_AKTIV=true;zoomSperre(true)}
+function spielFrei(){if(!SPIEL_AKTIV)return;SPIEL_AKTIV=false;zoomSperre(false);if(RENDER_WARTET){RENDER_WARTET=false;setTimeout(()=>{try{render()}catch(e){}},80)}}
 function render(){
   if(SPIEL_AKTIV){RENDER_WARTET=true;return}
   const allE=entries,allP=PEOPLE;ALLE=allE;
@@ -5474,6 +5479,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-14b",d:"2026-12-14",t:"🔍 Kein Heranzoomen mehr im Spiel",items:["Schnelles Tippen auf die Zahlen zoomt den Bildschirm nicht mehr heran. Während eines Lernspiels ist das Zoomen ganz aus, danach geht es wieder."]},
   {v:"2026-12-14a",d:"2026-12-14",t:"🎮 Lernspiele ohne Ruckeln",items:["Während Mathe-Blitz, Deutsch-Detektiv und den anderen Lernspielen baut die App im Hintergrund nichts mehr neu auf. Neue Daten werden erst nach dem Spiel angezeigt – so hängt das Spiel nicht mehr."]},
   {v:"2026-12-13b",d:"2026-12-13",t:"💪 Sterne zurückholen abgeschaltet",items:["Abgezogene Sterne können nicht mehr durch Extra-Runden in Mathe und Deutsch zurückgeholt werden. Der Hinweis dazu ist verschwunden."]},
   {v:"2026-12-13a",d:"2026-12-13",t:"📵 Weniger Technik",items:["Ziehen Eltern einem Kind an einem Tag von Hand 4 oder mehr Sterne ab (✏️ Korrektur), bekommt das Kind sofort Bescheid: heute Abend 30 Minuten weniger Technik.","Der Hinweis erscheint groß im Kinder-Bereich, wird vorgelesen und – wenn erlaubt – als Handy-Benachrichtigung angezeigt. Eltern sehen ihn in der Übersicht."]},
