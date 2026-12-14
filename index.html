@@ -3030,7 +3030,7 @@ function testNeu(k){let fach="Mathe";const draw=()=>{sheet("📝 Test / Klassena
     document.querySelectorAll("[data-tf]").forEach(b=>b.onclick=()=>{fach=b.dataset.tf;draw()});document.getElementById("tX").onclick=closeSheet;
     document.getElementById("tOk").onclick=async()=>{const d=document.getElementById("tD").value,a=document.getElementById("tArt").value,t=document.getElementById("tT").value.trim().slice(0,80);if(!d){toast("Bitte ein Datum wählen");return}
       await store.add({typ:"termin",person:k,test:true,fach,titel:`📝 ${a} ${fach}${t?": "+t:""}`,datum:d,endDatum:"",von:"",bis:"",serie:"",intervall:0,wichtig:true,vorlauf:3,vorlaufText:"📚 Täglich 5 Minuten üben"});closeSheet();toast("📝 Test eingetragen")}};draw()}
-function uebStart(k){const L=uebW(k);if(!L.length)return;let i=0,ok=0;const runde=L.slice(-5).reverse();
+function uebStart(k){const L=uebW(k);if(!L.length)return;spielBelegt();let i=0,ok=0;const runde=L.slice(-5).reverse();
   const zeig=()=>{const w=runde[i];sheet("📝 Übungswörter",`<p class="hint" style="margin-top:0">Wort ${i+1} von ${runde.length}. Hör gut zu und schreib das Wort.</p>
     <button class="btn" id="uwSay" style="width:100%">🔊 Wort anhören</button>
     <form id="uwF" class="sptext" autocomplete="off"><input id="uwIn" type="text" maxlength="20" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Wort schreiben"><button type="submit">✓</button></form><div id="uwFb" class="spfb"></div>`);
@@ -3094,11 +3094,12 @@ function bestandenShow(ok,N,sp){if(document.getElementById("bstAni"))return;
   if(TTS_OK)setTimeout(()=>speak(perf?"Perfekt! Alles richtig! Du bist super!":`Bestanden! ${ok} von ${N} richtig. Klasse gemacht!`),400)}
 function spielRunde(sp,p){
   if(p&&sternPause(p)){pauseToast(p);return}
+  spielBelegt();
   const lese=hilfe(p||KID,"lesen"),fok=hilfe(p||KID,"fokus"),stf=p?spielStufe(p,sp):1,lvl=stufeLvl(stf),N=10,EIN=8,ZWEI=99,G={i:0,ok:0,zeit:sp==="mathe"?60:Math.round((sp==="deutsch"?14:18)*(lese?1.5:1)),eing:"",auf:null,t0:0,tim:null,fertig:false,log:[],hid:0,hidAb:0,keys:[],del:0,paste:0};G.zeit0=G.zeit;
   const sichtAus=()=>{if(!G.hidAb)G.hidAb=Date.now()},sichtAn=()=>{if(G.hidAb){G.hid+=Date.now()-G.hidAb;G.hidAb=0}};
   const sichtWechsel=()=>{document.hidden?sichtAus():sichtAn()};
   document.addEventListener("visibilitychange",sichtWechsel);window.addEventListener("blur",sichtAus);window.addEventListener("focus",sichtAn);
-  const sichtEnde=()=>{document.removeEventListener("visibilitychange",sichtWechsel);window.removeEventListener("blur",sichtAus);window.removeEventListener("focus",sichtAn)};
+  const sichtEnde=()=>{spielFrei();document.removeEventListener("visibilitychange",sichtWechsel);window.removeEventListener("blur",sichtAus);window.removeEventListener("focus",sichtAn)};
   const vorlesen=(sp==="deutsch"||lese)&&TTS_OK,autoV=vorlesen&&(()=>{try{return localStorage.getItem("fk-spiel-tts")!=="0"}catch(e){return true}})();
   const sagFrage=()=>{const A=G.auf;if(A.say){speak(A.say);return}let q=A.q;if(sp==="mathe")q=q.replace(/·/g," mal ").replace(/:/g," geteilt durch ").replace(/−/g," minus ").replace(/\+/g," plus ").replace(/\?/g," wie viel ").replace(/=/g," ist ");
     if(sp==="deutsch"&&lese&&A.opts&&A.opts.length===2)q+=` Das Wort heißt: ${A.a}.`;speak(q)};
@@ -3429,9 +3430,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.21";const APP_BUILD=174;
+const APP_VER="V1.22";const APP_BUILD=175;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -4170,7 +4171,12 @@ function setView(v){if(READONLY&&v==="sterne")v="woche";view=v;try{localStorage.
 function setFilter(k){FILTER=FILTER===k?"":k;try{localStorage.setItem("fk-filter",FILTER)}catch(e){}render();toast(FILTER?`Nur ${PNAME[FILTER]} wird angezeigt`:"Alle werden angezeigt")}
 document.addEventListener("click",ev=>{const f=ev.target.closest("[data-filter]");if(f){ev.stopPropagation();setFilter(f.dataset.filter)}},true);
 document.addEventListener("keydown",ev=>{if((ev.key==="Enter"||ev.key===" ")&&ev.target.dataset&&ev.target.dataset.filter){ev.preventDefault();setFilter(ev.target.dataset.filter)}});
+/* Während eines Lernspiels nichts im Hintergrund neu aufbauen – sonst ruckelt das Spiel */
+let SPIEL_AKTIV=false,RENDER_WARTET=false;
+function spielBelegt(){SPIEL_AKTIV=true}
+function spielFrei(){if(!SPIEL_AKTIV)return;SPIEL_AKTIV=false;if(RENDER_WARTET){RENDER_WARTET=false;setTimeout(()=>{try{render()}catch(e){}},80)}}
 function render(){
+  if(SPIEL_AKTIV){RENDER_WARTET=true;return}
   const allE=entries,allP=PEOPLE;ALLE=allE;
   if(FILTER&&!PNAME[FILTER])FILTER="";
   if(FILTER&&view!=="sterne"&&view!=="ferien"){entries=allE.filter(e=>e.person===FILTER);PEOPLE=allP.filter(([k])=>k===FILTER)}
@@ -4696,7 +4702,7 @@ function renderNext(){
   el.onclick=()=>{dayCur=n.day;setView("tag")};
   el.hidden=false;
 }
-setInterval(()=>{if(!document.hidden)renderNext()},60*1000);
+setInterval(()=>{if(!document.hidden&&!SPIEL_AKTIV)renderNext()},60*1000);
 function openSearch(){
   sheet("Suchen",`<label class="f">Wonach suchst du?<input id="sq" type="search" placeholder="z. B. Zahnarzt, Oma, Fußball" autocomplete="off"></label><div id="sres" class="tasklist"></div>`);
   const q=document.getElementById("sq"),box=document.getElementById("sres");
@@ -4734,7 +4740,7 @@ function renderEve(){
   box.hidden=false;
 }
 document.getElementById("eveAck").onclick=()=>{try{localStorage.setItem("fk-eve-"+addDays(today,1),"1")}catch(e){}document.getElementById("eve").hidden=true;toast("Gute Nacht 🌙")};
-setInterval(()=>{if(!document.hidden)renderEve()},5*60*1000);
+setInterval(()=>{if(!document.hidden&&!SPIEL_AKTIV)renderEve()},5*60*1000);
 
 function renderMorning(){
   const box=document.getElementById("morning");
@@ -4768,7 +4774,7 @@ function openSheet(e,preset){if(e&&e._locked){toast("🔒 Dieser Eintrag ist ver
   if(!draft.tage)draft.tage=[parse(draft.datum).getDay()];
   drawSheet();
 }
-function closeSheet(){document.getElementById("sheetHost").innerHTML="";draft=null}
+function closeSheet(){document.getElementById("sheetHost").innerHTML="";draft=null;spielFrei()}
 function drawSheet(){
   const d=draft;const isEdit=!!editId;
   const bd=d.typ==="geburtstag";
@@ -5468,6 +5474,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-14a",d:"2026-12-14",t:"🎮 Lernspiele ohne Ruckeln",items:["Während Mathe-Blitz, Deutsch-Detektiv und den anderen Lernspielen baut die App im Hintergrund nichts mehr neu auf. Neue Daten werden erst nach dem Spiel angezeigt – so hängt das Spiel nicht mehr."]},
   {v:"2026-12-13b",d:"2026-12-13",t:"💪 Sterne zurückholen abgeschaltet",items:["Abgezogene Sterne können nicht mehr durch Extra-Runden in Mathe und Deutsch zurückgeholt werden. Der Hinweis dazu ist verschwunden."]},
   {v:"2026-12-13a",d:"2026-12-13",t:"📵 Weniger Technik",items:["Ziehen Eltern einem Kind an einem Tag von Hand 4 oder mehr Sterne ab (✏️ Korrektur), bekommt das Kind sofort Bescheid: heute Abend 30 Minuten weniger Technik.","Der Hinweis erscheint groß im Kinder-Bereich, wird vorgelesen und – wenn erlaubt – als Handy-Benachrichtigung angezeigt. Eltern sehen ihn in der Übersicht."]},
   {v:"2026-12-12i",d:"2026-12-12",t:"📱 Android-App",items:["Den Familienplaner gibt es jetzt als echte Android-App (APK) mit eigenem Symbol und ohne Adressleiste. Download unter Einstellungen → 📱 Android-App."]},
@@ -6253,7 +6260,7 @@ setTimeout(maybeAutoTour,600);
 if("serviceWorker" in navigator){
   navigator.serviceWorker.register("sw.js").then(r=>{swReg=r;
     r.addEventListener("updatefound",()=>{const w=r.installing;if(!w)return;w.addEventListener("statechange",()=>{if(w.state==="activated"&&navigator.serviceWorker.controller)toast("Neue Version geladen – wird beim nächsten Öffnen aktiv")})});
-    setInterval(()=>{if(navigator.onLine)r.update().catch(()=>{})},30*60*1000);
+    setInterval(()=>{if(navigator.onLine&&!SPIEL_AKTIV)r.update().catch(()=>{})},30*60*1000);
   }).catch(()=>{});
 }
 </script>
