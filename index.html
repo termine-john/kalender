@@ -321,6 +321,10 @@ button,a,.btn,input,select,label{touch-action:manipulation}
 .sheet,.spiel,.keypad,.spopts,.sptext{touch-action:manipulation}.keypad button,.spopts button{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .sptext input,.sheet input,.sheet textarea,.sheet select{font-size:max(16px,1em)}
 .task.pend button[data-pfhalb]{color:#e5484d;font-weight:800}
+.truheani{position:relative;height:120px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}.truhebox{font-size:72px;animation:trHupf 1s ease 2}
+.truhestern{position:absolute;top:-30px;left:calc(50% - 12px + (var(--i) - 2) * 26px);font-size:24px;animation:trFall 1.4s ease-in calc(var(--i) * .18s) both}
+@keyframes trFall{0%{transform:translateY(0);opacity:0}20%{opacity:1}100%{transform:translateY(110px) scale(.4);opacity:0}}@keyframes trHupf{50%{transform:translateY(-8px) scale(1.06)}}
+@media (prefers-reduced-motion:reduce){.truhebox,.truhestern{animation:none}.truhestern{display:none}}
 .spkl{font-weight:800;opacity:1;color:var(--star)}
 .spopts{display:grid;gap:10px}.spopts button{font-size:1.3rem;padding:14px 8px}.spfb{text-align:center;min-height:3em;margin-top:10px}
 #spLim{font:inherit;padding:2px 6px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:inherit}
@@ -1622,7 +1626,33 @@ function logFor(t){
   if(t.wiederholung==="woechentlich")return ls.find(l=>mondayOf(l.datum)===mondayOf(today));
   return ls[0];
 }
-function starBalance(p){return taskLogs.filter(l=>l.person===p&&!l.offen).reduce((a,l)=>a+(+l.sterne||0),0)-redeems.filter(r=>r.person===p).reduce((a,r)=>a+(+r.kosten||0),0)}
+function starBalance(p){return taskLogs.filter(l=>l.person===p&&!l.offen).reduce((a,l)=>a+(+l.sterne||0),0)-redeems.filter(r=>r.person===p).reduce((a,r)=>a+(+r.kosten||0)-(+r.ausTruhe||0),0)}
+/* ================= 🏴‍☠️ Schatztruhe: sonntags wandert die Hälfte der älteren Sterne in die Truhe – dort sind sie vor Abzügen sicher, +10 % Zinsen im Monat, nur für Belohnungen ab 100 ⭐ ================= */
+const TRUHE_AB="2026-12-20",TRUHE_ANTEIL=.5,TRUHE_ZINS=.10,TRUHE_MIN=100;
+const truheStand=(p,bis)=>redeems.filter(r=>r.person===p&&(!bis||(r.datum||"")<=bis)).reduce((a,r)=>a+(r.truhe==="ein"?(+r.kosten||0):r.truhe==="zins"?(+r.betrag||0):0)-(+r.ausTruhe||0),0);
+function balAm(p,d){return taskLogs.filter(l=>l.person===p&&!l.offen&&(l.datum||"")<=d).reduce((a,l)=>a+(+l.sterne||0),0)-redeems.filter(r=>r.person===p&&(r.datum||"")<=d).reduce((a,r)=>a+(+r.kosten||0)-(+r.ausTruhe||0),0)}
+const truheErlaubt=r=>+r.kosten>=TRUHE_MIN;
+const verfuegbar=(p,r)=>starBalance(p)+(truheErlaubt(r)?Math.max(0,truheStand(p)):0);
+const ausTruheFuer=(p,r)=>truheErlaubt(r)?Math.max(0,Math.min(truheStand(p),+r.kosten)):0;
+async function truheJob(msgs){for(const [p] of persons()){if(!tasks.some(t=>t.person===p))continue;
+    const S=addDays(today,-parse(today).getDay());
+    if(S>=TRUHE_AB){const id=`truhe-${p}-${S}`;if(!redeems.some(r=>r.id===id)){const alt=Math.min(starBalance(p),balAm(p,addDays(S,-7))),n=Math.floor(Math.max(0,alt)*TRUHE_ANTEIL);
+      if(n>=1){await store.set(id,{typ:"einloesung",person:p,kosten:n,titel:"🏴‍☠️ In die Schatztruhe",datum:today,truhe:"ein"});msgs.push(`🏴‍☠️ ${PNAME[p]}: ${n} ⭐ in die Schatztruhe`)}}}
+    const M=today.slice(0,7),erster=M+"-01";
+    if(erster>TRUHE_AB){const id=`truhezins-${p}-${M}`;if(!redeems.some(r=>r.id===id)){const z=Math.floor(Math.max(0,truheStand(p,addDays(erster,-1)))*TRUHE_ZINS);
+      if(z>=1){await store.set(id,{typ:"einloesung",person:p,kosten:0,titel:`🏴‍☠️ Truhen-Zinsen +${z} ⭐`,datum:today,truhe:"zins",betrag:z});msgs.push(`🏴‍☠️ ${PNAME[p]}: +${z} ⭐ Truhen-Zinsen`)}}}}}
+function truhePopup(){if(!KID||!DATA_READY||document.querySelector("#sheetHost .sheet"))return;const k="fk-truhe-seen";let seen=null;try{seen=JSON.parse(localStorage.getItem(k)||"null")}catch(e){}
+  const alle=redeems.filter(r=>r.person===KID&&(r.truhe==="ein"||r.truhe==="zins"));if(!seen){try{localStorage.setItem(k,JSON.stringify(alle.map(r=>r.id)))}catch(e){}return}
+  const neu=alle.filter(r=>!seen.includes(r.id));if(!neu.length)return;
+  const ein=neu.filter(r=>r.truhe==="ein").reduce((a,r)=>a+(+r.kosten||0),0),zins=neu.filter(r=>r.truhe==="zins").reduce((a,r)=>a+(+r.betrag||0),0),stand=truheStand(KID);
+  const txt=[ein?`${ein} Sterne sind jetzt sicher in deiner Schatztruhe.`:"",zins?`Deine Schatztruhe hat ${zins} Sterne Zinsen bekommen.`:"",`In der Truhe sind jetzt ${stand} Sterne. Die kann dir niemand wegnehmen.`].filter(Boolean).join(" ");
+  sheet("🏴‍☠️ Schatztruhe",`<div class="truheani"><div class="truhebox">🧰</div>${[0,1,2,3,4].map(i=>`<span class="truhestern" style="--i:${i}">⭐</span>`).join("")}</div>
+    <p style="text-align:center;font-size:1.15rem;margin:6px 0">${ein?`<b>+${ein} ⭐</b> in die Truhe gelegt`:""}${ein&&zins?"<br>":""}${zins?`<b>+${zins} ⭐</b> Zinsen`:""}</p>
+    <p style="text-align:center;margin:4px 0">In deiner Truhe: <b style="color:var(--star);font-size:1.3rem">${sF(stand)} ⭐</b></p>
+    <p class="hint" style="text-align:center">Truhen-Sterne sind sicher vor Abzügen. Du kannst sie für große Belohnungen ab ${TRUHE_MIN} ⭐ nutzen. Jeden Monat gibt es 10 % Zinsen dazu.</p>
+    <div class="actions"><button class="btn" id="trOk">Super! 🎉</button><button class="btn ghost" id="trHoer">🔊 Vorlesen</button></div>`);
+  const fertig=()=>{try{localStorage.setItem(k,JSON.stringify([...seen,...neu.map(r=>r.id)].slice(-300)))}catch(e){}};
+  document.getElementById("trHoer").onclick=()=>speak(txt);document.getElementById("trOk").onclick=()=>{fertig();closeSheet()};fertig();if(ttsAuto())setTimeout(()=>speak(txt),600)}
 function starWeek(p){const m=mondayOf(today);return taskLogs.filter(l=>l.person===p&&!l.offen&&mondayOf(l.datum)===m).reduce((a,l)=>a+(+l.sterne||0),0)}
 let popPerson="";
 const THEMEN=[["pflicht","📌","Tägliche Pflichten",/(?!)/],["routine","🪥","Morgens & abends",/zähne|zahn|dusch|wasch|anzieh|schlafen|bett gehen|frühstück|haare|kämm|toilette/i],
@@ -1707,7 +1737,7 @@ function wireUmfragen(pop){const R=document.getElementById(pop?"sheetHost":"vOth
 function renderStars(){
   applyHilfen();
   const P=persons();
-  const cards=P.map(([k,n])=>`<div class="starcard${popPerson===k?" pop":""}">${av(k,"av big-av")}<span class="nm p-${k}" style="background:none">${esc(n)}</span><span class="big">⭐ ${sF(starBalance(k))}</span><button class="lvlchip" data-abzshow="${k}">${levelVon(k).ic} ${levelVon(k).n}</button><span class="wk">${sternPause(k)?"🏠 heute "+UMG_TXT()+" · Pause":`diese Woche +${starWeek(k)}`}</span>${KID||READONLY?"":`<button class="stfix" data-fix="${k}" aria-label="Sterne von ${esc(n)} korrigieren">✏️ ändern</button>`}</div>`).join("");
+  const cards=P.map(([k,n])=>`<div class="starcard${popPerson===k?" pop":""}">${av(k,"av big-av")}<span class="nm p-${k}" style="background:none">${esc(n)}</span><span class="big">⭐ ${sF(starBalance(k))}</span>${truheStand(k)>0?`<span class="wk">🏴‍☠️ Truhe ${sF(truheStand(k))} ⭐</span>`:""}<button class="lvlchip" data-abzshow="${k}">${levelVon(k).ic} ${levelVon(k).n}</button><span class="wk">${sternPause(k)?"🏠 heute "+UMG_TXT()+" · Pause":`diese Woche +${starWeek(k)}`}</span>${KID||READONLY?"":`<button class="stfix" data-fix="${k}" aria-label="Sterne von ${esc(n)} korrigieren">✏️ ändern</button>`}</div>`).join("");
   popPerson="";
   const vis=tasks.filter(t=>{const l=logFor(t);if(KID&&t.wiederholung==="bedarf"&&!bedarfAm(t,today)&&!l)return false;if(taskFrei(t,today)&&!l&&(KID||t.wiederholung==="taeglich"))return !!(!KID&&false);return !(t.wiederholung==="einmalig"&&l&&l.datum<today)});
   vis.sort((a,b)=>(!!logFor(a))-(!!logFor(b))||String(a.person).localeCompare(b.person));
@@ -1722,14 +1752,14 @@ function renderStars(){
     return `<details class="thema th-${k}" ${done<ts.length?"open":""}><summary><span class="thi">${ic}</span><span class="thn"><b>${nm}</b><span class="meta">${done===ts.length?"✅ alles geschafft!":`${done} von ${ts.length} erledigt · ${offen?`noch ${offen} ⭐ drin`:"📌 Pflicht, ohne Sterne"}`}</span><span class="thbar"><i style="width:${pct}%"></i></span></span></summary>
       <div class="tasklist">${ts.map(row).join("")}</div></details>`}).join("");
   const rws=rewards.slice().sort((a,b)=>(+a.kosten)-(+b.kosten)).map(r=>`<div class="rw${KID&&zielGet()===r.id?" ziel":""}"><div class="rw-head"><b>${KID&&zielGet()===r.id?"🎯 ":""}${esc(r.titel)}</b><span class="st" style="color:var(--star);font-weight:700">${+r.kosten} ⭐</span></div>${+r.proMonat?`<span class="meta">max. ${+r.proMonat}× im Monat${P.length===1?` · diesen Monat noch ${Math.max(0,+r.proMonat-imMonat(P[0][0],r))}×`:""}</span>`:""}
-    <div class="rw-btns">${P.map(([k,n])=>`<button data-redeem="${esc(r.id)}" data-who="${k}" ${starBalance(k)>=+r.kosten&&!monatVoll(k,r)?"":"disabled"}>${KID?(starBalance(k)>=+r.kosten?"🎁 Einlösen":`🔒 noch ${sF(+r.kosten-starBalance(k))} ⭐`):"Einlösen für "+esc(n)}</button>`).join("")}${KID&&+r.kosten>starBalance(KID)?`<button data-ziel="${esc(r.id)}">${zielGet()===r.id?"✖ Kein Sparziel":"🎯 Sparziel"}</button>`:""}<button data-rwedit="${esc(r.id)}">Bearbeiten</button></div></div>`).join("");
-  const last=redeems.slice().sort((a,b)=>a.datum<b.datum?1:-1).slice(0,5).map(r=>`<li>${fmt(r.datum)}: ${esc(PNAME[r.person]||"")} hat „${esc(r.titel)}“ eingelöst (−${+r.kosten} ⭐)${r.offen?" · ⏳ wartet auf Bestätigung":""}</li>`).join("");
+    <div class="rw-btns">${P.map(([k,n])=>`<button data-redeem="${esc(r.id)}" data-who="${k}" ${verfuegbar(k,r)>=+r.kosten&&!monatVoll(k,r)?"":"disabled"}>${KID?(verfuegbar(k,r)>=+r.kosten?"🎁 Einlösen":`🔒 noch ${sF(+r.kosten-verfuegbar(k,r))} ⭐`):"Einlösen für "+esc(n)}</button>`).join("")}${KID&&+r.kosten>verfuegbar(KID,r)?`<button data-ziel="${esc(r.id)}">${zielGet()===r.id?"✖ Kein Sparziel":"🎯 Sparziel"}</button>`:""}<button data-rwedit="${esc(r.id)}">Bearbeiten</button></div></div>`).join("");
+  const last=redeems.filter(r=>!r.truhe).sort((a,b)=>a.datum<b.datum?1:-1).slice(0,5).map(r=>`<li>${fmt(r.datum)}: ${esc(PNAME[r.person]||"")} hat „${esc(r.titel)}“ eingelöst (−${+r.kosten} ⭐)${r.offen?" · ⏳ wartet auf Bestätigung":""}</li>`).join("");
   const pend=[...taskLogs.filter(l=>l.offen&&!l.abgelehnt&&!((String(l.aufgabe||"").startsWith("spiel-")||String(l.aufgabe||"").startsWith("ha-"))&&!+l.sterne)).map(l=>({id:l.id,foto:!!l.foto,pflicht:istPflichtLog(l),hilfeOk:!!tasks.find(t=>t.id===l.aufgabe)&&+l.sterne>0,txt:`${l.foto?"📸 ":""}${esc(PNAME[l.person]||"")}: „${esc(l.titel)}“${l.aufgabe==="rad"?"":" erledigt"}${l.hilfe!=null?`<br>${hilfeBadge(l)}`:""}`,st:l.aufgabe==="rad"&&!+l.sterne?"🎁":logSt(l)})),...redeems.filter(r=>r.offen).map(r=>r.geldspiel?{id:r.id,txt:`${esc(PNAME[r.person]||"")}: Geld-Profi ${monName(r.geldspiel)} – ${r.wahl==="bar"?`bitte ${ctEuro(geldSpielSiege(r.person,r.geldspiel)*GELD_SPIEL_CENT)} bar auszahlen (✅ wenn erledigt)`:`möchte ${ctEuro(+r.betrag)} sparen`}`,st:"💶"}:({id:r.id,txt:`${esc(PNAME[r.person]||"")} möchte „${esc(r.titel)}“ einlösen`,st:`−${+r.kosten} ⭐`}))];
   const pendH=!KID&&!READONLY&&pend.length?`<h3 class="sec">✅ Zu bestätigen</h3><div class="tasklist">${pend.map(x=>`<div class="task pend"><span>${x.txt} <b style="color:var(--star)">${x.st}</b></span>${x.foto?`<button data-rate="${esc(x.id)}" aria-label="Foto ansehen und bewerten">📸 ansehen</button>`:`${x.hilfeOk?`<button data-half="${esc(x.id)}" aria-label="Mit Hilfe: halbe Sterne" title="Mit Hilfe = halbe Sterne">🤝 ½</button>`:""}${x.pflicht?`<button data-pfhalb="${esc(x.id)}" aria-label="Nicht 100 Prozent oder nur mit Erinnerung: minus halber Stern" title="Nicht 100 % / nur mit Erinnerung">⚠️ −½</button>`:""}<button data-ok="${esc(x.id)}" aria-label="Allein geschafft: bestätigen">✅</button>`}<button data-no="${esc(x.id)}" aria-label="Ablehnen">✖</button></div>`).join("")}</div>`:"";
   let kidH="";
   if(KID){const b=starBalance(KID),zr=rewards.find(r=>r.id===zielGet()),nx=zr&&+zr.kosten>b?zr:rewards.filter(r=>+r.kosten>b).sort((a,b2)=>(+a.kosten)-(+b2.kosten))[0],np=taskLogs.filter(l=>l.offen&&!l.abgelehnt&&!nurInfo(l)).reduce((a,l)=>a+(+l.sterne||0),0);
     const heute=taskLogs.filter(l=>l.person===KID&&l.datum===today&&!l.abgelehnt).reduce((a,l)=>a+(+l.sterne||0),0),noch=vis.filter(t=>t.person===KID&&!logFor(t)).reduce((a,t)=>a+(tW(t)),0);
-    kidH=techBanner(KID)+levelHTML(KID)+`<div class="kidbar">${sternPause(KID)?(manuellAus(KID,today)?`<div class="pausebox">⏸️ <b>Das Sterne-System macht gerade Pause.</b><br>Du musst nichts abhaken, und es werden keine Sterne abgezogen. Deine Sterne bleiben dir erhalten.</div>`:`<div class="pausebox">🏠 <b>Heute bist du ${UMG_TXT()}.</b><br>Das Sterne-System macht Pause: keine Aufgaben, kein Abzug. Morgen geht es weiter!</div>`):""}<b>Hallo ${esc(PNAME[KID]||"")}! 👋</b><div class="kidsum"><span>⭐ Heute verdient<b>+${sF(heute)}</b></span><span>🎯 Noch möglich<b>${sF(noch)}</b></span><span>💰 Kontostand<b>${sF(b)}</b></span></div>${nx?`<div class="pbar"><i style="width:${Math.min(100,Math.round(b/(+nx.kosten)*100))}%"></i></div><span class="meta">${zr&&nx===zr?"🎯 Dein Sparziel":"Nächstes Ziel"}: <b>${esc(nx.titel)}</b> · noch ${sF(+nx.kosten-b)} ⭐</span>`:rewards.length?`<br><span class="meta">Du kannst dir jede Belohnung leisten! 🎉</span>`:""}${np?`<br><span class="meta">⏳ ${np} ⭐ warten noch auf Bestätigung</span>`:""}${limitHTML(KID)}${abzugHTML()}${bonusHTML()}</div>`}
+    kidH=techBanner(KID)+levelHTML(KID)+`<div class="kidbar">${sternPause(KID)?(manuellAus(KID,today)?`<div class="pausebox">⏸️ <b>Das Sterne-System macht gerade Pause.</b><br>Du musst nichts abhaken, und es werden keine Sterne abgezogen. Deine Sterne bleiben dir erhalten.</div>`:`<div class="pausebox">🏠 <b>Heute bist du ${UMG_TXT()}.</b><br>Das Sterne-System macht Pause: keine Aufgaben, kein Abzug. Morgen geht es weiter!</div>`):""}<b>Hallo ${esc(PNAME[KID]||"")}! 👋</b><div class="kidsum"><span>⭐ Heute verdient<b>+${sF(heute)}</b></span><span>🎯 Noch möglich<b>${sF(noch)}</b></span><span>💰 Kontostand<b>${sF(b)}</b></span>${truheStand(KID)>0||today>=TRUHE_AB?`<span>🏴‍☠️ Schatztruhe<b>${sF(Math.max(0,truheStand(KID)))}</b></span>`:""}</div>${nx?`<div class="pbar"><i style="width:${Math.min(100,Math.round(b/(+nx.kosten)*100))}%"></i></div><span class="meta">${zr&&nx===zr?"🎯 Dein Sparziel":"Nächstes Ziel"}: <b>${esc(nx.titel)}</b> · noch ${sF(+nx.kosten-b)} ⭐</span>`:rewards.length?`<br><span class="meta">Du kannst dir jede Belohnung leisten! 🎉</span>`:""}${np?`<br><span class="meta">⏳ ${np} ⭐ warten noch auf Bestätigung</span>`:""}${limitHTML(KID)}${abzugHTML()}${bonusHTML()}</div>`}
   const tlH=tl||'<p class="hint">Noch keine Aufgaben. Leg zum Beispiel „Zimmer aufräumen“ für dein Kind mit 2 Sternen an. Wer eine Aufgabe erledigt, tippt auf den Kreis und bekommt die Sterne.</p>';
   if(KID){
   const b=starBalance(KID),zr=rewards.find(r=>r.id===zielGet()),nx=zr&&+zr.kosten>b?zr:rewards.filter(r=>+r.kosten>b).sort((a,b2)=>(+a.kosten)-(+b2.kosten))[0],np=taskLogs.filter(l=>l.offen&&!l.abgelehnt&&+l.sterne>0).reduce((a,l)=>a+(+l.sterne||0),0);
@@ -1814,7 +1844,7 @@ function renderStars(){
   document.getElementById("histBtn").onclick=()=>showHistory(KID||"");wireSpiele();if(KID){wireUmfragen();wireGeldWahl();wireVerhKid();wireSchuleKid();wireKarte(KID);wirePinn()}else{wireVerhEltern();wireSchuleEltern();wireQuestEinst()}wireVerhWoche();wireAbzug();wireBonus();wireLimit();wireHilfen();wireGeld();
   document.querySelectorAll("[data-rad]").forEach(b=>b.onclick=()=>radDrehen(b.dataset.rad));
   document.querySelectorAll("[data-abzshow]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();showAbz(b.dataset.abzshow)});
-  if(KID){setTimeout(neueAbz,900);setTimeout(minusPopup,2000);{const ts=document.getElementById("techSay");if(ts)ts.onclick=()=>speak(ohneEmoji(TECH_TXT))}if(techWeniger(KID))setTimeout(techMelden,2200);setTimeout(plusPopup,2600);setTimeout(vhPopup,3200);setTimeout(radAuto,1500)}
+  if(KID){setTimeout(neueAbz,900);setTimeout(minusPopup,2000);setTimeout(truhePopup,3500);{const ts=document.getElementById("techSay");if(ts)ts.onclick=()=>speak(ohneEmoji(TECH_TXT))}if(techWeniger(KID))setTimeout(techMelden,2200);setTimeout(plusPopup,2600);setTimeout(vhPopup,3200);setTimeout(radAuto,1500)}
   {const tb=document.getElementById("ttsBtn");if(tb)tb.onclick=()=>{if(speechSynthesis.speaking){speechSynthesis.cancel();return}readTasks()}}
   document.getElementById("tAdd").onclick=()=>openTaskSheet(null);
   document.getElementById("rAdd").onclick=()=>openRewardSheet(null);
@@ -1857,10 +1887,11 @@ document.getElementById("vOther").addEventListener("click",async ev=>{
   const re=ev.target.closest("[data-redeem]");
   if(re){const r=rewards.find(x=>x.id===re.dataset.redeem),p=re.dataset.who;if(!r)return;if(sternPause(p)){pauseToast(p);return}
     if(monatVoll(p,r)){toast(`„${r.titel}“ gibt es höchstens ${r.proMonat}× im Monat. Ab dem 1. geht es wieder!`);return}
-    if(KID){if(!await askConfirm(`„${r.titel}“ für ${+r.kosten} ⭐ einlösen? ${ELT()} bekommen Bescheid und bestätigen.`,"Einlösen",false))return;
-      await store.add({typ:"einloesung",person:p,kosten:+r.kosten,titel:r.titel,datum:today,...(+r.zuschuss?{zuschuss:+r.zuschuss}:{})});toast("🎁 Wunsch geschickt! Warte auf die Bestätigung");if(ttsAuto())speak(`Toll! Dein Wunsch ${r.titel} ist verschickt.`);return}
-    if(!await askConfirm(`„${r.titel}“ für ${PNAME[p]} einlösen? Dafür werden ${+r.kosten} ⭐ abgezogen.`,"Einlösen",false))return;
-    await store.add({typ:"einloesung",person:p,kosten:+r.kosten,titel:r.titel,datum:today,...(+r.zuschuss?{zuschuss:+r.zuschuss}:{})});if(+r.zuschuss)await zuschussBuchen({person:p,zuschuss:+r.zuschuss,titel:r.titel});toast(`🎉 ${PNAME[p]} hat „${r.titel}“ eingelöst${+r.zuschuss?` · ${ctEuro(r.zuschuss)} aufs Ersparte`:""}`);return}
+    const aT=ausTruheFuer(p,r),aTtxt=aT?` Davon kommen ${aT} ⭐ aus der Schatztruhe.`:"";if(verfuegbar(p,r)<+r.kosten){toast("Dafür reichen die Sterne noch nicht");return}
+    if(KID){if(!await askConfirm(`„${r.titel}“ für ${+r.kosten} ⭐ einlösen?${aTtxt} ${ELT()} bekommen Bescheid und bestätigen.`,"Einlösen",false))return;
+      await store.add({typ:"einloesung",person:p,kosten:+r.kosten,titel:r.titel,datum:today,...(aT?{ausTruhe:aT}:{}),...(+r.zuschuss?{zuschuss:+r.zuschuss}:{})});toast("🎁 Wunsch geschickt! Warte auf die Bestätigung");if(ttsAuto())speak(`Toll! Dein Wunsch ${r.titel} ist verschickt.`);return}
+    if(!await askConfirm(`„${r.titel}“ für ${PNAME[p]} einlösen? Dafür werden ${+r.kosten} ⭐ abgezogen.${aTtxt}`,"Einlösen",false))return;
+    await store.add({typ:"einloesung",person:p,kosten:+r.kosten,titel:r.titel,datum:today,...(aT?{ausTruhe:aT}:{}),...(+r.zuschuss?{zuschuss:+r.zuschuss}:{})});if(+r.zuschuss)await zuschussBuchen({person:p,zuschuss:+r.zuschuss,titel:r.titel});toast(`🎉 ${PNAME[p]} hat „${r.titel}“ eingelöst${+r.zuschuss?` · ${ctEuro(r.zuschuss)} aufs Ersparte`:""}`);return}
   if(KID&&ev.target.closest("[data-rwedit]"))return;
   const rw=ev.target.closest("[data-rwedit]");if(rw){openRewardSheet(rewards.find(x=>x.id===rw.dataset.rwedit))}
 });
@@ -2295,9 +2326,10 @@ async function runBonus(force){
       for(const [i,[titel,kosten,pm]] of KIDPACK_R2.entries()){if(rewards.some(r=>r.titel===titel))continue;const o={typ:"belohnung",titel,kosten};if(pm)o.proMonat=pm;await store.set(`kp2-r${i}`,o)}
       await store.conf({rewardsV2:true});FAMCONF.rewardsV2=true;msgs.push("🎁 Neue Belohnungen für John: Spiele-Guthaben & Nike")}
     {const vw=mondayOf(addDays(today,-7));for(const p of Object.keys(bonusCfg())){if(!PNAME[p])continue;const zid=`zins-${p}-${vw}`;if(taskLogs.some(l=>l.id===zid))continue;
-      const ausgegeben=redeems.some(r=>r.person===p&&mondayOf(r.datum)===vw&&!r.auto&&!/korrektur/i.test(r.titel||"")),b=starBalance(p);
+      const ausgegeben=redeems.some(r=>r.person===p&&mondayOf(r.datum)===vw&&!r.auto&&!r.truhe&&!/korrektur/i.test(r.titel||"")),b=starBalance(p);
       if(ausgegeben||b<20)continue;const z=capSterne(p,today,"sonder",Math.min(5,Math.max(1,Math.floor(b*.05))));
       await store.set(zid,{typ:"erledigt",aufgabe:"bonus",person:p,sterne:z,datum:today,titel:"🐷 Spar-Zinsen: letzte Woche nichts ausgegeben"});msgs.push(`🐷 ${PNAME[p]}: Spar-Zinsen +${z} ⭐`)}}
+    try{await truheJob(msgs)}catch(e){console.warn("truhe",e)}
     for(const l of taskLogs.filter(l=>l.abgelehnt&&l.datum<today))try{await store.del(l.id)}catch(e){}
     if(!fotoAufger&&fotoCol()){fotoAufger=true;try{const alt=new Date(Date.now()-7*864e5).toISOString(),offenIds=new Set(taskLogs.filter(l=>l.foto&&l.offen&&!l.abgelehnt).map(l=>l.foto));
       const sn=await fotoCol().get();for(const d of sn.docs){const z=d.data().zeit||"";if(!offenIds.has(d.id)&&z<alt)await d.ref.delete()}}catch(e){}}
@@ -2821,7 +2853,7 @@ function showHistory(who){
   const weeks={};for(const x of ev){const m=mondayOf(x.datum);(weeks[m]=weeks[m]||[]).push(x)}
   const wk=Object.keys(weeks).sort().reverse();
   const html=wk.map(m=>{const xs=weeks[m];
-    const plus=xs.filter(x=>x._k==="t"&&!x.offen).reduce((a,x)=>a+(+x.sterne||0),0),minus=xs.filter(x=>x._k==="r").reduce((a,x)=>a+(+x.kosten||0),0),cnt=xs.filter(x=>x._k==="t"&&!x.offen).length;
+    const plus=xs.filter(x=>x._k==="t"&&!x.offen).reduce((a,x)=>a+(+x.sterne||0),0),minus=xs.filter(x=>x._k==="r"&&!x.truhe).reduce((a,x)=>a+(+x.kosten||0),0),cnt=xs.filter(x=>x._k==="t"&&!x.offen).length;
     const days={};for(const x of xs)(days[x.datum]=days[x.datum]||[]).push(x);
     return `<details class="rw" ${m===wk[0]?"open":""}><summary style="cursor:pointer"><b>${m===mondayOf(today)?"Diese Woche":m===mondayOf(addDays(today,-7))?"Letzte Woche":"Woche ab "+fmt(m)}</b> · ✅ ${cnt} erledigt · <span style="color:var(--star)">+${plus} ⭐</span>${minus?` · 🎁 −${minus} ⭐`:""}</summary>
       ${Object.keys(days).sort().reverse().map(d=>`<div style="margin-top:8px"><span class="lbl-s">${d===today?"Heute":d===addDays(today,-1)?"Gestern":fmt(d)}</span>
@@ -3246,7 +3278,7 @@ const ABZ=[
   ["perfekt","🏆","Perfekter Tag","1 perfekter Tag",p=>zaehl(p,l=>/^perfekt-/.test(l.id||"")),1],
   ["serie","🔥","Feuer-Serie","7 perfekte Tage in Folge",p=>zaehl(p,l=>/^serie7-/.test(l.id||"")),1],
   ["rad","🎡","Glückspilz","3× am Glücksrad gedreht",p=>taskLogs.filter(l=>l.person===p&&l.aufgabe==="rad"&&!l.abgelehnt).length,3],
-  ["sparen","🐷","Sparfuchs","50 Sterne auf dem Konto",p=>starBalance(p),50],
+  ["sparen","🐷","Sparfuchs","50 Sterne auf dem Konto",p=>starBalance(p)+Math.max(0,truheStand(p)),50],
   ["fleiss","💪","Fleißig","100 Aufgaben erledigt",p=>zaehl(p,l=>!!tasks.find(t=>t.id===l.aufgabe)),100]];
 const abzVon=p=>ABZ.map(([id,ic,n,txt,f,ziel])=>{const ist=Math.min(f(p),ziel);return {id,ic,n,txt,ist,ziel,ok:ist>=ziel}});
 function abzHTML(p,klein){let a=abzVon(p);if(klein){const ok=a.filter(b=>b.ok),nah=a.filter(b=>!b.ok).sort((x,y)=>y.ist/y.ziel-x.ist/x.ziel).slice(0,3);a=[...ok,...nah]}return `<div class="abzgrid${klein?" klein":""}">${a.map(b=>`<div class="abz${b.ok?" ok":""}" title="${esc(b.txt)}"><span class="abzi">${b.ok?b.ic:"🔒"}</span><b>${esc(b.n)}</b><span class="meta">${b.ok?"geschafft!":`${b.ist}/${b.ziel} · ${esc(b.txt)}`}</span></div>`).join("")}</div>`}
@@ -3464,9 +3496,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.27";const APP_BUILD=180;
+const APP_VER="V1.28";const APP_BUILD=181;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -5510,6 +5542,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-16e",d:"2026-12-16",t:"🏴‍☠️ Schatztruhe",items:["Ab Sonntag, 20.12., wandert jeden Sonntag automatisch die Hälfte der Sterne, die älter als 7 Tage sind, in die Schatztruhe.","Truhen-Sterne sind sicher: Abzüge kommen nie an die Truhe ran.","Jeden Monat gibt es 10 % Zinsen auf die Truhe.","Truhen-Sterne können für große Belohnungen ab 100 ⭐ benutzt werden – sie werden dann automatisch zuerst genommen.","Das Kind sieht Kontostand und Truhe nebeneinander und bekommt beim Einzahlen eine kleine Animation mit Vorlesen."]},
   {v:"2026-12-16d",d:"2026-12-16",t:"🎮 9 von 10 & mitwachsende Stufen",items:["Für einen Stern in Mathe, Deutsch, Uhr und Geld braucht man jetzt mindestens 9 von 10 richtigen.","Die Stufe wird schwerer, wenn an 3 verschiedenen Tagen mindestens 9 richtig waren. Nach jeder Runde zeigen 🟩⬜⬜, wie viele Tage noch fehlen.","Bei 5 oder weniger richtigen wird es wie bisher wieder etwas leichter."]},
   {v:"2026-12-16c",d:"2026-12-16",t:"📌 Pflichten: −½ ⭐ wenn nicht 100 %",items:["Beim Bestätigen einer Pflicht-Aufgabe gibt es jetzt den Knopf ⚠️ −½: Wurde sie nicht 100 % richtig oder nur nach Aufforderung/Erinnerung erledigt, wird jedes Mal ½ Stern abgezogen.","Das Kind sieht den Abzug mit Grund im Abzugs-Fenster. Wird das Abhaken zurückgenommen, verschwindet auch der Abzug."]},
   {v:"2026-12-16b",d:"2026-12-16",t:"🔊 Deutlicheres Vorlesen",items:["Deutsch-Aufgaben werden langsamer und in klaren, ganzen Sätzen vorgelesen – ohne Zeichen wie „…“, Klammern oder Striche.","Wo es hilft, werden die Antwort-Möglichkeiten mit vorgelesen (z. B. „der, die, oder das“).","Neuer Knopf 🐢 Langsam: liest die Aufgabe noch langsamer vor. Die Zeit hält dabei an.","Beim Diktat wird das Wort zweimal gesagt. Die App wählt eine bessere deutsche Stimme, wenn das Handy eine hat."]},
