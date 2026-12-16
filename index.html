@@ -316,7 +316,7 @@ html.kidmode #tAdd,html.kidmode #rAdd,html.kidmode #kpBtn,html.kidmode [data-rwe
 .spq{font-size:clamp(1.6rem,8vw,2.4rem);font-weight:800;text-align:center;margin:6px 0 10px;line-height:1.2}
 .spin{font-size:2rem;font-weight:800;text-align:center;border:2px solid var(--line);border-radius:14px;padding:6px;margin:0 auto 10px;max-width:180px;min-height:1.5em;background:var(--surface)}
 .keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:320px;margin:0 auto}.keypad button,.spopts button{font:inherit;font-size:1.5rem;font-weight:700;padding:12px 0;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:inherit}.keypad .kok{background:#5fd38d;color:#06301a;border-color:transparent}
-.sptts{display:flex;justify-content:center;align-items:center;gap:12px;margin:-4px 0 12px;font-size:13px}.sptts button{font:inherit;font-weight:700;padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:inherit}.sptts label{display:flex;gap:4px;align-items:center;opacity:.8}
+.sptts{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 12px;margin:-4px 0 12px;font-size:13px}.sptts button{font:inherit;font-weight:700;padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:inherit}.sptts label{display:flex;gap:4px;align-items:center;opacity:.8}
 button,a,.btn,input,select,label{touch-action:manipulation}
 .sheet,.spiel,.keypad,.spopts,.sptext{touch-action:manipulation}.keypad button,.spopts button{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .sptext input,.sheet input,.sheet textarea,.sheet select{font-size:max(16px,1em)}
@@ -1864,17 +1864,17 @@ const istPflichtLog=l=>!!(l&&(l.pflicht||(tasks.find(t=>t.id===l.aufgabe)||{}).p
 const logSt=l=>istPflichtLog(l)?"📌 Pflicht":`+${sF(+l.sterne||0)} ⭐`;
 const noEmo=t=>String(t||"").replace(/\bMin\./g,"Minuten").replace(/\bStd\./g,"Stunde").replace(/€/g," Euro").replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\uFE0F\u200D\u20E3]/gu,"").replace(/\s+/g," ").trim();
 let ttsVoice=null;
-function pickVoice(){if(!TTS_OK)return;const v=speechSynthesis.getVoices().filter(x=>/^de/i.test(x.lang));ttsVoice=v.find(x=>/google|natural|neural|anna|petra|helena/i.test(x.name))||v[0]||null}
+function pickVoice(){if(!TTS_OK)return;const v=speechSynthesis.getVoices().filter(x=>/^de/i.test(x.lang));ttsVoice=v.find(x=>/natural|neural|online/i.test(x.name))||v.find(x=>/google/i.test(x.name)&&!/network|compact/i.test(x.name))||v.find(x=>/google|anna|petra|helena|katja/i.test(x.name))||v.find(x=>/de[-_]DE/i.test(x.lang)&&x.localService)||v[0]||null}
 if(TTS_OK){pickVoice();try{speechSynthesis.onvoiceschanged=pickVoice}catch(e){}}
 let _spGen=0;
-function speak(txt,fertig){
+function speak(txt,fertig,tempo){
   let erledigt=false;const done=()=>{if(erledigt)return;erledigt=true;if(fertig)try{fertig()}catch(e){}};
   if(!TTS_OK){if(!fertig)toast("Vorlesen geht auf diesem Handy leider nicht");done();return}
   const parts=noEmo(txt).split(/(?<=[.!?])\s+/).filter(Boolean);if(!parts.length){done();return}
   const gen=++_spGen;if(fertig)setTimeout(done,Math.min(30000,Math.max(3000,noEmo(txt).length*95+2000))); // Sicherheitsnetz, falls das Handy kein Ende meldet
   if(!ttsVoice)pickVoice();
   const go=()=>{_utts=[];try{speechSynthesis.resume()}catch(e){}
-    for(const p of parts){const u=new SpeechSynthesisUtterance(p);u.lang="de-DE";if(ttsVoice)u.voice=ttsVoice;u.rate=.95;u.pitch=1.05;u.volume=1;
+    for(const p of parts){const u=new SpeechSynthesisUtterance(p);u.lang="de-DE";if(ttsVoice)u.voice=ttsVoice;u.rate=tempo||.95;u.pitch=1.05;u.volume=1;
       u.onerror=e=>{const er=e&&e.error||"";if(er&&er!=="interrupted"&&er!=="canceled")toast(er==="not-allowed"?"🔇 Bitte einmal auf „🔊 Frage vorlesen“ tippen":"🔇 Vorlesen klappt gerade nicht ("+er+")")};
       _utts.push(u);speechSynthesis.speak(u)}
     if(fertig&&_utts.length){const last=_utts[_utts.length-1],oe=last.onerror;last.onend=()=>{if(gen===_spGen)setTimeout(done,250)};last.onerror=e=>{oe&&oe(e);done()}}};
@@ -2879,21 +2879,22 @@ const deWortWahl=v=>{const L=DE_BILD.filter(([w])=>v<=4?w.length<=4:v<=9?w.lengt
 function deutschAufgabe(v){
   const art=ausPool([[1,"recht"],[2,"luecke"],[2,"wortart"],[3,"artikel"],[4,"schreib"],[5,"mehrzahl"],[6,"gegenteil"],[7,"abc"],[8,"recht2"],[9,"satz"],[11,"recht3"],[12,"zeit"],[13,"zusammen"],[15,"perfekt"]],v);
   const zuf=a=>a[rnd(0,a.length-1)];
-  if(art==="schreib"){const [w,e]=deWortWahl(v);return {q:"Hör gut zu und schreib das Wort:",html:`<div class="spbild">${e}</div>`,a:w,typ:"text",zeit:60,say:`Schreibe das Wort: ${w}.`,hint:/^[A-ZÄÖÜ]/.test(w)?"Nomen schreibt man groß.":""}}
+  const oder=L=>L.length?L.slice(0,-1).join(", ")+(L.length>1?", oder ":"")+L[L.length-1]+".":"";
+  if(art==="schreib"){const [w,e]=deWortWahl(v);return {q:"Hör gut zu und schreib das Wort:",html:`<div class="spbild">${e}</div>`,a:w,typ:"text",zeit:60,say:`Schreibe das Wort: ${w}. Noch einmal: ${w}.`,hint:/^[A-ZÄÖÜ]/.test(w)?"Nomen schreibt man groß.":""}}
   if(art==="luecke"){const [w,e]=deWortWahl(v);const gr=v>=9?["sch","ch","ie","ck","tz","ei","au","pf","ss"].filter(x=>w.toLowerCase().includes(x)):[];
     let i,len;if(gr.length){const g=gr[rnd(0,gr.length-1)];i=w.toLowerCase().indexOf(g);len=g.length}else{const vok=[...w].map((c,k)=>/[aeiouäöü]/i.test(c)&&k>0?k:-1).filter(k=>k>=0);i=vok.length?vok[rnd(0,vok.length-1)]:rnd(1,w.length-1);len=1}
     const fehlt=w.slice(i,i+len),zeig=w.slice(0,i)+"_".repeat(len)+w.slice(i+len);
-    return {q:len>1?"Welche Buchstaben fehlen?":"Welcher Buchstabe fehlt?",html:`<div class="spbild">${e}</div><div class="spwort">${[...zeig].map(c=>c==="_"?'<span class="spl">_</span>':esc(c)).join("")}</div>`,a:fehlt.toLowerCase(),typ:"text",kurz:true,wort:w,zeit:60,say:`Welcher Buchstabe fehlt im Wort ${w}?`}}
-  if(art==="recht"||art==="recht2"||art==="recht3"){const [r,f]=zuf(art==="recht"?DE_WORT:art==="recht2"?DE_WORT2:DE_WORT3);return {q:"Welches Wort ist richtig geschrieben?",opts:mischen([r,f]),a:r,typ:"wahl"}}
-  if(art==="wortart"){const k=Object.keys(DE_ART)[rnd(0,2)],w=zuf(DE_ART[k]);return {q:`Welche Wortart ist „${w}“?`,opts:["Nomen","Verb","Adjektiv"],a:k,typ:"wahl",hint:k==="Nomen"?"Nomen schreibt man groß.":""}}
-  if(art==="artikel"){const k=["der","die","das"][rnd(0,2)];return {q:`Welcher Artikel passt zu „${zuf(DE_ARTIKEL[k])}“?`,opts:["der","die","das"],a:k,typ:"wahl"}}
-  if(art==="mehrzahl"){const [e,m,f]=zuf(DE_MEHR);return {q:`Was ist die Mehrzahl von „${e}“?`,opts:mischen([m,f]),a:m,typ:"wahl"}}
-  if(art==="gegenteil"){const [x,y]=zuf(DE_GEGEN),sw=Math.random()<.5,w=sw?y:x,a=sw?x:y;const andere=mischen(DE_GEGEN.flat().filter(z=>z!==x&&z!==y)).slice(0,2);return {q:`Was ist das Gegenteil von „${w}“?`,opts:mischen([a,...andere]),a,typ:"wahl"}}
-  if(art==="abc"){let w=[];const N=mischen(DE_ART.Nomen.slice());for(const z of N)if(!w.some(y=>y[0]===z[0]))w.push(z);w=w.slice(0,3);const a=w.slice().sort((x,y)=>x.localeCompare(y,"de"))[0];return {q:"Welches Wort kommt im ABC zuerst?",opts:mischen(w),a,typ:"wahl"}}
-  if(art==="satz"){const [t,z]=zuf(DE_SATZ);return {q:`Welches Satzzeichen passt? „${t} …“`,opts:[".","?","!"],a:z,typ:"wahl"}}
-  if(art==="zeit"){const [g,rr,f]=zuf(DE_ZEIT);return {q:`Gestern … (${g}) – welches Wort passt?`,opts:mischen([rr,f]),a:rr,typ:"wahl"}}
-  if(art==="zusammen"){const [x,y]=zuf(DE_ZUS),a=x+y.toLowerCase();return {q:`${x} + ${y} = ?`,opts:mischen([a,y+x.toLowerCase(),x+"e"+y.toLowerCase()]),a,typ:"wahl"}}
-  const [g,rr,f]=zuf(DE_PERF);return {q:`Ich habe … (${g}) – welches Wort passt?`,opts:mischen([rr,f]),a:rr,typ:"wahl"};
+    return {q:len>1?"Welche Buchstaben fehlen?":"Welcher Buchstabe fehlt?",html:`<div class="spbild">${e}</div><div class="spwort">${[...zeig].map(c=>c==="_"?'<span class="spl">_</span>':esc(c)).join("")}</div>`,a:fehlt.toLowerCase(),typ:"text",kurz:true,wort:w,zeit:60,say:`Hör gut zu. Das Wort heißt: ${w}. ${len>1?"Welche Buchstaben fehlen":"Welcher Buchstabe fehlt"}? Noch einmal: ${w}.`}}
+  if(art==="recht"||art==="recht2"||art==="recht3"){const [r,f]=zuf(art==="recht"?DE_WORT:art==="recht2"?DE_WORT2:DE_WORT3);return {q:"Welches Wort ist richtig geschrieben?",opts:mischen([r,f]),a:r,typ:"wahl",sag:"Welches Wort ist richtig geschrieben? Schau dir beide Wörter genau an."}}
+  if(art==="wortart"){const k=Object.keys(DE_ART)[rnd(0,2)],w=zuf(DE_ART[k]);return {q:`Welche Wortart ist „${w}“?`,opts:["Nomen","Verb","Adjektiv"],a:k,typ:"wahl",sag:`Welche Wortart ist das Wort: ${w}? Nomen, Verb, oder Adjektiv.`,hint:k==="Nomen"?"Nomen schreibt man groß.":""}}
+  if(art==="artikel"){const k=["der","die","das"][rnd(0,2)],w=zuf(DE_ARTIKEL[k]);return {q:`Welcher Artikel passt zu „${w}“?`,opts:["der","die","das"],a:k,typ:"wahl",sag:`Welcher Artikel passt zu dem Wort: ${w}? der, die, oder das.`}}
+  if(art==="mehrzahl"){const [e,m,f]=zuf(DE_MEHR),op=mischen([m,f]);return {q:`Was ist die Mehrzahl von „${e}“?`,opts:op,a:m,typ:"wahl",sag:`Was ist die Mehrzahl von dem Wort: ${e}? Ist es: ${oder(op)}`}}
+  if(art==="gegenteil"){const [x,y]=zuf(DE_GEGEN),sw=Math.random()<.5,w=sw?y:x,a=sw?x:y;const andere=mischen(DE_GEGEN.flat().filter(z=>z!==x&&z!==y)).slice(0,2),op=mischen([a,...andere]);return {q:`Was ist das Gegenteil von „${w}“?`,opts:op,a,typ:"wahl",sag:`Was ist das Gegenteil von dem Wort: ${w}? Ist es: ${oder(op)}`}}
+  if(art==="abc"){let w=[];const N=mischen(DE_ART.Nomen.slice());for(const z of N)if(!w.some(y=>y[0]===z[0]))w.push(z);w=w.slice(0,3);const a=w.slice().sort((x,y)=>x.localeCompare(y,"de"))[0],op=mischen(w);return {sag:`Welches Wort kommt im ABC zuerst? ${oder(op)}`,q:"Welches Wort kommt im ABC zuerst?",opts:op,a,typ:"wahl"}}
+  if(art==="satz"){const [t,z]=zuf(DE_SATZ);return {q:`Welches Satzzeichen passt? „${t} …“`,opts:[".","?","!"],a:z,typ:"wahl",sag:`Welches Satzzeichen passt an das Ende? Der Satz heißt: ${t}. Punkt, Fragezeichen, oder Ausrufezeichen.`}}
+  if(art==="zeit"){const [g,rr,f]=zuf(DE_ZEIT),op=mischen([rr,f]);return {q:`Gestern … (${g}) – welches Wort passt?`,opts:op,a:rr,typ:"wahl",sag:`Das Wort ${g} soll in die Vergangenheit. Gestern, und dann? Ist es: ${oder(op)}`}}
+  if(art==="zusammen"){const [x,y]=zuf(DE_ZUS),a=x+y.toLowerCase();return {q:`${x} + ${y} = ?`,opts:mischen([a,y+x.toLowerCase(),x+"e"+y.toLowerCase()]),a,typ:"wahl",sag:`Aus den Wörtern ${x}, und ${y}, wird ein neues Wort. Welches ist richtig geschrieben? Schau genau hin.`}}
+  const [g,rr,f]=zuf(DE_PERF),op=mischen([rr,f]);return {q:`Ich habe … (${g}) – welches Wort passt?`,opts:op,a:rr,typ:"wahl",sag:`Das Wort heißt: ${g}. Ich habe, und dann? Ist es: ${oder(op)}`};
 }
 function spielStart(sp){
   if(KID)return spielRunde(sp,KID);
@@ -3111,8 +3112,10 @@ function spielRunde(sp,p){
   const vorlesen=(sp==="deutsch"||lese)&&TTS_OK,autoV=vorlesen&&(()=>{try{return localStorage.getItem("fk-spiel-tts")!=="0"}catch(e){return true}})();
   const sagFrage=(start)=>{const A=G.auf,kl=`Klasse ${stufeKlasse(stf)}. `,ab=Date.now(),warAktiv=!G.warte&&!start,tok=G.sagTok=(G.sagTok||0)+1,warStart=start||G.ersteLese;if(start)G.ersteLese=true;if(!start)G.warte=true;
     const los=()=>{if(G.auf!==A||busy||G.sagTok!==tok)return;G.ersteLese=false;if(warAktiv)G.t0+=Date.now()-ab;else if(warStart)G.t0=Date.now();G.warte=false};
-    if(A.say){speak((start?kl:"")+A.say,los);return}let q=A.q;if(sp==="mathe")q=q.replace(/·/g," mal ").replace(/:/g," geteilt durch ").replace(/−/g," minus ").replace(/\+/g," plus ").replace(/\?/g," wie viel ").replace(/=/g," ist ");
-    if(sp==="deutsch"&&lese&&A.opts&&A.opts.length===2)q+=` Das Wort heißt: ${A.a}.`;speak((start?kl:"")+q,los)};
+    const tempo=G.langsam?.68:(sp==="deutsch"||lese?.82:.92);G.langsam=false;
+    if(A.say){speak((start?kl:"")+A.say,los,tempo);return}if(A.sag){let t=A.sag;if(sp==="deutsch"&&lese&&A.opts&&A.opts.length===2&&/richtig geschrieben/.test(A.q))t+=` Das Wort heißt: ${A.a}.`;speak((start?kl:"")+t,los,tempo);return}let q=A.q;if(sp==="mathe")q=q.replace(/·/g," mal ").replace(/:/g," geteilt durch ").replace(/−/g," minus ").replace(/\+/g," plus ").replace(/\?/g," wie viel ").replace(/=/g," ist ");
+    q=q.replace(/[„“"]/g,"").replace(/…/g,", ").replace(/\s[–-]\s/g,". ").replace(/[()]/g,", ");
+    speak((start?kl:"")+q,los,tempo)};
   const neu=()=>{G.auf=({mathe:matheAufgabe,deutsch:deutschAufgabe,uhr:uhrAufgabe,geld:geldAufgabe})[sp](sp==="mathe"||sp==="deutsch"?stf:lvl);G.eing="";const vor=autoV||G.auf.typ==="text";G.t0=Date.now();G.warte=vor;G.hid=0;G.hidAb=document.hidden?Date.now():0;G.keys=[];G.del=0;G.paste=0;draw();if(vor)sagFrage(true);
     clearInterval(G.tim);G.tim=setInterval(()=>{const bar=document.getElementById("spBar");if(!bar){clearInterval(G.tim);return}
       if(G.warte){bar.style.width="100%";bar.style.background="#7cc4ff";return}
@@ -3122,7 +3125,7 @@ function spielRunde(sp,p){
     sheet(SPIELE[sp].n,`<div class="spiel"><div class="sphead"><span>Aufgabe ${G.i+1} von ${N}</span><span>✅ ${G.ok}</span><span class="spkl">🎓 Klasse ${stufeKlasse(stf)} · Stufe ${stf}</span></div>
       <div class="pbar"><i id="spBar" style="width:100%"></i></div>
       <div class="spq${A.html?" klein":""}">${esc(A.q)}</div>${A.html||""}
-      ${vorlesen||(A.say&&TTS_OK)?`<div class="sptts"><button id="spSay">🔊 ${A.say?"Nochmal hören":"Frage vorlesen"}</button><label><input type="checkbox" id="spAuto" ${autoV?"checked":""}> automatisch</label></div>`:""}
+      ${vorlesen||(A.say&&TTS_OK)?`<div class="sptts"><button id="spSay">🔊 ${A.say?"Nochmal hören":"Frage vorlesen"}</button><button id="spSlow" aria-label="Langsam vorlesen">🐢 Langsam</button><label><input type="checkbox" id="spAuto" ${autoV?"checked":""}> automatisch</label></div>`:""}
       ${A.typ==="zahl"?`<div class="spin" id="spIn">${esc(G.eing)||"&nbsp;"}</div>
         <div class="keypad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join("")}<button data-k="del" aria-label="Löschen">⌫</button><button data-k="0">0</button><button data-k="ok" class="kok" aria-label="Fertig">✓</button></div>`
       :A.typ==="text"?`<form id="spTF" class="sptext" autocomplete="off"><input id="spT" type="text" ${A.kurz?'maxlength="4" class="kurz"':'maxlength="20"'} autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="${A.kurz?"?":"Wort schreiben"}" aria-label="Antwort"><button type="submit" class="btn">✓ Fertig</button></form>`
@@ -3134,7 +3137,7 @@ function spielRunde(sp,p){
       G.keys.push(Date.now());if(k==="del"){G.del++;G.eing=G.eing.slice(0,-1)}else if(G.eing.length<4)G.eing+=k;document.getElementById("spIn").innerHTML=esc(G.eing)||"&nbsp;"});
     document.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{try{speechSynthesis.cancel()}catch(e){}antwort(b.dataset.o)});
     {const f=document.getElementById("spTF");if(f){const i=document.getElementById("spT");setTimeout(()=>{try{i.focus()}catch(e){}},300);i.addEventListener("input",ev=>{G.keys.push(Date.now());if(ev.inputType&&/delete/i.test(ev.inputType))G.del++;if(ev.inputType==="insertFromPaste")G.paste++});i.addEventListener("paste",()=>G.paste++);f.onsubmit=e=>{e.preventDefault();const v=i.value.trim();if(!v){toast("Schreib zuerst etwas");return}antwort(v)}}}
-    {const sb=document.getElementById("spSay");if(sb)sb.onclick=()=>sagFrage(false);const ab=document.getElementById("spAuto");if(ab)ab.onchange=()=>{try{localStorage.setItem("fk-spiel-tts",ab.checked?"1":"0")}catch(e){}}}
+    {const sb=document.getElementById("spSay");if(sb)sb.onclick=()=>sagFrage(false);const sl=document.getElementById("spSlow");if(sl)sl.onclick=()=>{G.langsam=true;sagFrage(false)};const ab=document.getElementById("spAuto");if(ab)ab.onchange=()=>{try{localStorage.setItem("fk-spiel-tts",ab.checked?"1":"0")}catch(e){}}}
     document.getElementById("spStop").onclick=()=>{clearInterval(G.tim);sichtEnde();closeSheet()};
   };
   let busy=false;
@@ -3441,9 +3444,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.24";const APP_BUILD=177;
+const APP_VER="V1.25";const APP_BUILD=178;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -5487,6 +5490,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-16b",d:"2026-12-16",t:"🔊 Deutlicheres Vorlesen",items:["Deutsch-Aufgaben werden langsamer und in klaren, ganzen Sätzen vorgelesen – ohne Zeichen wie „…“, Klammern oder Striche.","Wo es hilft, werden die Antwort-Möglichkeiten mit vorgelesen (z. B. „der, die, oder das“).","Neuer Knopf 🐢 Langsam: liest die Aufgabe noch langsamer vor. Die Zeit hält dabei an.","Beim Diktat wird das Wort zweimal gesagt. Die App wählt eine bessere deutsche Stimme, wenn das Handy eine hat."]},
   {v:"2026-12-16a",d:"2026-12-16",t:"⏱️ Zeit läuft erst nach dem Vorlesen",items:["In den Lernspielen startet die Zeit erst, wenn die Aufgabe fertig vorgelesen ist. Solange vorgelesen wird, bleibt der Balken blau und voll.","Wird die Frage nochmal angehört (🔊), hält die Zeit währenddessen an.","Beim Vorlesen wird zuerst die Klassenstufe angesagt (z. B. „Klasse 3“). Oben steht sie gut sichtbar mit 🎓."]},
   {v:"2026-12-14b",d:"2026-12-14",t:"🔍 Kein Heranzoomen mehr im Spiel",items:["Schnelles Tippen auf die Zahlen zoomt den Bildschirm nicht mehr heran. Während eines Lernspiels ist das Zoomen ganz aus, danach geht es wieder."]},
   {v:"2026-12-14a",d:"2026-12-14",t:"🎮 Lernspiele ohne Ruckeln",items:["Während Mathe-Blitz, Deutsch-Detektiv und den anderen Lernspielen baut die App im Hintergrund nichts mehr neu auf. Neue Daten werden erst nach dem Spiel angezeigt – so hängt das Spiel nicht mehr."]},
