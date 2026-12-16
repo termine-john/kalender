@@ -320,6 +320,7 @@ html.kidmode #tAdd,html.kidmode #rAdd,html.kidmode #kpBtn,html.kidmode [data-rwe
 button,a,.btn,input,select,label{touch-action:manipulation}
 .sheet,.spiel,.keypad,.spopts,.sptext{touch-action:manipulation}.keypad button,.spopts button{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .sptext input,.sheet input,.sheet textarea,.sheet select{font-size:max(16px,1em)}
+.spkl{font-weight:800;opacity:1;color:var(--star)}
 .spopts{display:grid;gap:10px}.spopts button{font-size:1.3rem;padding:14px 8px}.spfb{text-align:center;min-height:3em;margin-top:10px}
 #spLim{font:inherit;padding:2px 6px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:inherit}
 .thema{border:1px solid var(--line);border-radius:16px;margin:0 0 10px;background:var(--surface);overflow:hidden}
@@ -1865,14 +1866,18 @@ const noEmo=t=>String(t||"").replace(/\bMin\./g,"Minuten").replace(/\bStd\./g,"S
 let ttsVoice=null;
 function pickVoice(){if(!TTS_OK)return;const v=speechSynthesis.getVoices().filter(x=>/^de/i.test(x.lang));ttsVoice=v.find(x=>/google|natural|neural|anna|petra|helena/i.test(x.name))||v[0]||null}
 if(TTS_OK){pickVoice();try{speechSynthesis.onvoiceschanged=pickVoice}catch(e){}}
-function speak(txt){
-  if(!TTS_OK){toast("Vorlesen geht auf diesem Handy leider nicht");return}
-  const parts=noEmo(txt).split(/(?<=[.!?])\s+/).filter(Boolean);if(!parts.length)return;
+let _spGen=0;
+function speak(txt,fertig){
+  let erledigt=false;const done=()=>{if(erledigt)return;erledigt=true;if(fertig)try{fertig()}catch(e){}};
+  if(!TTS_OK){if(!fertig)toast("Vorlesen geht auf diesem Handy leider nicht");done();return}
+  const parts=noEmo(txt).split(/(?<=[.!?])\s+/).filter(Boolean);if(!parts.length){done();return}
+  const gen=++_spGen;if(fertig)setTimeout(done,Math.min(30000,Math.max(3000,noEmo(txt).length*95+2000))); // Sicherheitsnetz, falls das Handy kein Ende meldet
   if(!ttsVoice)pickVoice();
   const go=()=>{_utts=[];try{speechSynthesis.resume()}catch(e){}
     for(const p of parts){const u=new SpeechSynthesisUtterance(p);u.lang="de-DE";if(ttsVoice)u.voice=ttsVoice;u.rate=.95;u.pitch=1.05;u.volume=1;
       u.onerror=e=>{const er=e&&e.error||"";if(er&&er!=="interrupted"&&er!=="canceled")toast(er==="not-allowed"?"🔇 Bitte einmal auf „🔊 Frage vorlesen“ tippen":"🔇 Vorlesen klappt gerade nicht ("+er+")")};
-      _utts.push(u);speechSynthesis.speak(u)}};
+      _utts.push(u);speechSynthesis.speak(u)}
+    if(fertig&&_utts.length){const last=_utts[_utts.length-1],oe=last.onerror;last.onend=()=>{if(gen===_spGen)setTimeout(done,250)};last.onerror=e=>{oe&&oe(e);done()}}};
   if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,180)}else go();
 }
 let _utts=[];
@@ -3104,14 +3109,17 @@ function spielRunde(sp,p){
   document.addEventListener("visibilitychange",sichtWechsel);window.addEventListener("blur",sichtAus);window.addEventListener("focus",sichtAn);
   const sichtEnde=()=>{spielFrei();document.removeEventListener("visibilitychange",sichtWechsel);window.removeEventListener("blur",sichtAus);window.removeEventListener("focus",sichtAn)};
   const vorlesen=(sp==="deutsch"||lese)&&TTS_OK,autoV=vorlesen&&(()=>{try{return localStorage.getItem("fk-spiel-tts")!=="0"}catch(e){return true}})();
-  const sagFrage=()=>{const A=G.auf;if(A.say){speak(A.say);return}let q=A.q;if(sp==="mathe")q=q.replace(/·/g," mal ").replace(/:/g," geteilt durch ").replace(/−/g," minus ").replace(/\+/g," plus ").replace(/\?/g," wie viel ").replace(/=/g," ist ");
-    if(sp==="deutsch"&&lese&&A.opts&&A.opts.length===2)q+=` Das Wort heißt: ${A.a}.`;speak(q)};
-  const neu=()=>{G.auf=({mathe:matheAufgabe,deutsch:deutschAufgabe,uhr:uhrAufgabe,geld:geldAufgabe})[sp](sp==="mathe"||sp==="deutsch"?stf:lvl);G.eing="";const vor=autoV||G.auf.typ==="text";G.t0=Date.now()+(vor?2500:0);G.hid=0;G.hidAb=document.hidden?Date.now():0;G.keys=[];G.del=0;G.paste=0;draw();if(vor)sagFrage();
+  const sagFrage=(start)=>{const A=G.auf,kl=`Klasse ${stufeKlasse(stf)}. `,ab=Date.now(),warAktiv=!G.warte&&!start,tok=G.sagTok=(G.sagTok||0)+1,warStart=start||G.ersteLese;if(start)G.ersteLese=true;if(!start)G.warte=true;
+    const los=()=>{if(G.auf!==A||busy||G.sagTok!==tok)return;G.ersteLese=false;if(warAktiv)G.t0+=Date.now()-ab;else if(warStart)G.t0=Date.now();G.warte=false};
+    if(A.say){speak((start?kl:"")+A.say,los);return}let q=A.q;if(sp==="mathe")q=q.replace(/·/g," mal ").replace(/:/g," geteilt durch ").replace(/−/g," minus ").replace(/\+/g," plus ").replace(/\?/g," wie viel ").replace(/=/g," ist ");
+    if(sp==="deutsch"&&lese&&A.opts&&A.opts.length===2)q+=` Das Wort heißt: ${A.a}.`;speak((start?kl:"")+q,los)};
+  const neu=()=>{G.auf=({mathe:matheAufgabe,deutsch:deutschAufgabe,uhr:uhrAufgabe,geld:geldAufgabe})[sp](sp==="mathe"||sp==="deutsch"?stf:lvl);G.eing="";const vor=autoV||G.auf.typ==="text";G.t0=Date.now();G.warte=vor;G.hid=0;G.hidAb=document.hidden?Date.now():0;G.keys=[];G.del=0;G.paste=0;draw();if(vor)sagFrage(true);
     clearInterval(G.tim);G.tim=setInterval(()=>{const bar=document.getElementById("spBar");if(!bar){clearInterval(G.tim);return}
+      if(G.warte){bar.style.width="100%";bar.style.background="#7cc4ff";return}
       const Z=G.auf.zeit||G.zeit,rest=Math.min(Z,Math.max(0,Z-(Date.now()-G.t0)/1000));bar.style.width=(rest/Z*100)+"%";bar.style.background=rest<4?"#ff6b6b":rest<8?"#ffd166":"#5fd38d";
       if(rest<=0)antwort(null)},100)};
   const draw=()=>{const A=G.auf;
-    sheet(SPIELE[sp].n,`<div class="spiel"><div class="sphead"><span>Aufgabe ${G.i+1} von ${N}</span><span>✅ ${G.ok}</span><span>Kl. ${stufeKlasse(stf)} · Stufe ${stf}</span></div>
+    sheet(SPIELE[sp].n,`<div class="spiel"><div class="sphead"><span>Aufgabe ${G.i+1} von ${N}</span><span>✅ ${G.ok}</span><span class="spkl">🎓 Klasse ${stufeKlasse(stf)} · Stufe ${stf}</span></div>
       <div class="pbar"><i id="spBar" style="width:100%"></i></div>
       <div class="spq${A.html?" klein":""}">${esc(A.q)}</div>${A.html||""}
       ${vorlesen||(A.say&&TTS_OK)?`<div class="sptts"><button id="spSay">🔊 ${A.say?"Nochmal hören":"Frage vorlesen"}</button><label><input type="checkbox" id="spAuto" ${autoV?"checked":""}> automatisch</label></div>`:""}
@@ -3126,7 +3134,7 @@ function spielRunde(sp,p){
       G.keys.push(Date.now());if(k==="del"){G.del++;G.eing=G.eing.slice(0,-1)}else if(G.eing.length<4)G.eing+=k;document.getElementById("spIn").innerHTML=esc(G.eing)||"&nbsp;"});
     document.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{try{speechSynthesis.cancel()}catch(e){}antwort(b.dataset.o)});
     {const f=document.getElementById("spTF");if(f){const i=document.getElementById("spT");setTimeout(()=>{try{i.focus()}catch(e){}},300);i.addEventListener("input",ev=>{G.keys.push(Date.now());if(ev.inputType&&/delete/i.test(ev.inputType))G.del++;if(ev.inputType==="insertFromPaste")G.paste++});i.addEventListener("paste",()=>G.paste++);f.onsubmit=e=>{e.preventDefault();const v=i.value.trim();if(!v){toast("Schreib zuerst etwas");return}antwort(v)}}}
-    {const sb=document.getElementById("spSay");if(sb)sb.onclick=sagFrage;const ab=document.getElementById("spAuto");if(ab)ab.onchange=()=>{try{localStorage.setItem("fk-spiel-tts",ab.checked?"1":"0")}catch(e){}}}
+    {const sb=document.getElementById("spSay");if(sb)sb.onclick=()=>sagFrage(false);const ab=document.getElementById("spAuto");if(ab)ab.onchange=()=>{try{localStorage.setItem("fk-spiel-tts",ab.checked?"1":"0")}catch(e){}}}
     document.getElementById("spStop").onclick=()=>{clearInterval(G.tim);sichtEnde();closeSheet()};
   };
   let busy=false;
@@ -3433,9 +3441,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.23";const APP_BUILD=176;
+const APP_VER="V1.24";const APP_BUILD=177;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -5479,6 +5487,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-16a",d:"2026-12-16",t:"⏱️ Zeit läuft erst nach dem Vorlesen",items:["In den Lernspielen startet die Zeit erst, wenn die Aufgabe fertig vorgelesen ist. Solange vorgelesen wird, bleibt der Balken blau und voll.","Wird die Frage nochmal angehört (🔊), hält die Zeit währenddessen an.","Beim Vorlesen wird zuerst die Klassenstufe angesagt (z. B. „Klasse 3“). Oben steht sie gut sichtbar mit 🎓."]},
   {v:"2026-12-14b",d:"2026-12-14",t:"🔍 Kein Heranzoomen mehr im Spiel",items:["Schnelles Tippen auf die Zahlen zoomt den Bildschirm nicht mehr heran. Während eines Lernspiels ist das Zoomen ganz aus, danach geht es wieder."]},
   {v:"2026-12-14a",d:"2026-12-14",t:"🎮 Lernspiele ohne Ruckeln",items:["Während Mathe-Blitz, Deutsch-Detektiv und den anderen Lernspielen baut die App im Hintergrund nichts mehr neu auf. Neue Daten werden erst nach dem Spiel angezeigt – so hängt das Spiel nicht mehr."]},
   {v:"2026-12-13b",d:"2026-12-13",t:"💪 Sterne zurückholen abgeschaltet",items:["Abgezogene Sterne können nicht mehr durch Extra-Runden in Mathe und Deutsch zurückgeholt werden. Der Hinweis dazu ist verschwunden."]},
