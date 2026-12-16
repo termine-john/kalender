@@ -320,6 +320,7 @@ html.kidmode #tAdd,html.kidmode #rAdd,html.kidmode #kpBtn,html.kidmode [data-rwe
 button,a,.btn,input,select,label{touch-action:manipulation}
 .sheet,.spiel,.keypad,.spopts,.sptext{touch-action:manipulation}.keypad button,.spopts button{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .sptext input,.sheet input,.sheet textarea,.sheet select{font-size:max(16px,1em)}
+.task.pend button[data-pfhalb]{color:#e5484d;font-weight:800}
 .spkl{font-weight:800;opacity:1;color:var(--star)}
 .spopts{display:grid;gap:10px}.spopts button{font-size:1.3rem;padding:14px 8px}.spfb{text-align:center;min-height:3em;margin-top:10px}
 #spLim{font:inherit;padding:2px 6px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:inherit}
@@ -1723,8 +1724,8 @@ function renderStars(){
   const rws=rewards.slice().sort((a,b)=>(+a.kosten)-(+b.kosten)).map(r=>`<div class="rw${KID&&zielGet()===r.id?" ziel":""}"><div class="rw-head"><b>${KID&&zielGet()===r.id?"🎯 ":""}${esc(r.titel)}</b><span class="st" style="color:var(--star);font-weight:700">${+r.kosten} ⭐</span></div>${+r.proMonat?`<span class="meta">max. ${+r.proMonat}× im Monat${P.length===1?` · diesen Monat noch ${Math.max(0,+r.proMonat-imMonat(P[0][0],r))}×`:""}</span>`:""}
     <div class="rw-btns">${P.map(([k,n])=>`<button data-redeem="${esc(r.id)}" data-who="${k}" ${starBalance(k)>=+r.kosten&&!monatVoll(k,r)?"":"disabled"}>${KID?(starBalance(k)>=+r.kosten?"🎁 Einlösen":`🔒 noch ${sF(+r.kosten-starBalance(k))} ⭐`):"Einlösen für "+esc(n)}</button>`).join("")}${KID&&+r.kosten>starBalance(KID)?`<button data-ziel="${esc(r.id)}">${zielGet()===r.id?"✖ Kein Sparziel":"🎯 Sparziel"}</button>`:""}<button data-rwedit="${esc(r.id)}">Bearbeiten</button></div></div>`).join("");
   const last=redeems.slice().sort((a,b)=>a.datum<b.datum?1:-1).slice(0,5).map(r=>`<li>${fmt(r.datum)}: ${esc(PNAME[r.person]||"")} hat „${esc(r.titel)}“ eingelöst (−${+r.kosten} ⭐)${r.offen?" · ⏳ wartet auf Bestätigung":""}</li>`).join("");
-  const pend=[...taskLogs.filter(l=>l.offen&&!l.abgelehnt&&!((String(l.aufgabe||"").startsWith("spiel-")||String(l.aufgabe||"").startsWith("ha-"))&&!+l.sterne)).map(l=>({id:l.id,foto:!!l.foto,hilfeOk:!!tasks.find(t=>t.id===l.aufgabe)&&+l.sterne>0,txt:`${l.foto?"📸 ":""}${esc(PNAME[l.person]||"")}: „${esc(l.titel)}“${l.aufgabe==="rad"?"":" erledigt"}${l.hilfe!=null?`<br>${hilfeBadge(l)}`:""}`,st:l.aufgabe==="rad"&&!+l.sterne?"🎁":logSt(l)})),...redeems.filter(r=>r.offen).map(r=>r.geldspiel?{id:r.id,txt:`${esc(PNAME[r.person]||"")}: Geld-Profi ${monName(r.geldspiel)} – ${r.wahl==="bar"?`bitte ${ctEuro(geldSpielSiege(r.person,r.geldspiel)*GELD_SPIEL_CENT)} bar auszahlen (✅ wenn erledigt)`:`möchte ${ctEuro(+r.betrag)} sparen`}`,st:"💶"}:({id:r.id,txt:`${esc(PNAME[r.person]||"")} möchte „${esc(r.titel)}“ einlösen`,st:`−${+r.kosten} ⭐`}))];
-  const pendH=!KID&&!READONLY&&pend.length?`<h3 class="sec">✅ Zu bestätigen</h3><div class="tasklist">${pend.map(x=>`<div class="task pend"><span>${x.txt} <b style="color:var(--star)">${x.st}</b></span>${x.foto?`<button data-rate="${esc(x.id)}" aria-label="Foto ansehen und bewerten">📸 ansehen</button>`:`${x.hilfeOk?`<button data-half="${esc(x.id)}" aria-label="Mit Hilfe: halbe Sterne" title="Mit Hilfe = halbe Sterne">🤝 ½</button>`:""}<button data-ok="${esc(x.id)}" aria-label="Allein geschafft: bestätigen">✅</button>`}<button data-no="${esc(x.id)}" aria-label="Ablehnen">✖</button></div>`).join("")}</div>`:"";
+  const pend=[...taskLogs.filter(l=>l.offen&&!l.abgelehnt&&!((String(l.aufgabe||"").startsWith("spiel-")||String(l.aufgabe||"").startsWith("ha-"))&&!+l.sterne)).map(l=>({id:l.id,foto:!!l.foto,pflicht:istPflichtLog(l),hilfeOk:!!tasks.find(t=>t.id===l.aufgabe)&&+l.sterne>0,txt:`${l.foto?"📸 ":""}${esc(PNAME[l.person]||"")}: „${esc(l.titel)}“${l.aufgabe==="rad"?"":" erledigt"}${l.hilfe!=null?`<br>${hilfeBadge(l)}`:""}`,st:l.aufgabe==="rad"&&!+l.sterne?"🎁":logSt(l)})),...redeems.filter(r=>r.offen).map(r=>r.geldspiel?{id:r.id,txt:`${esc(PNAME[r.person]||"")}: Geld-Profi ${monName(r.geldspiel)} – ${r.wahl==="bar"?`bitte ${ctEuro(geldSpielSiege(r.person,r.geldspiel)*GELD_SPIEL_CENT)} bar auszahlen (✅ wenn erledigt)`:`möchte ${ctEuro(+r.betrag)} sparen`}`,st:"💶"}:({id:r.id,txt:`${esc(PNAME[r.person]||"")} möchte „${esc(r.titel)}“ einlösen`,st:`−${+r.kosten} ⭐`}))];
+  const pendH=!KID&&!READONLY&&pend.length?`<h3 class="sec">✅ Zu bestätigen</h3><div class="tasklist">${pend.map(x=>`<div class="task pend"><span>${x.txt} <b style="color:var(--star)">${x.st}</b></span>${x.foto?`<button data-rate="${esc(x.id)}" aria-label="Foto ansehen und bewerten">📸 ansehen</button>`:`${x.hilfeOk?`<button data-half="${esc(x.id)}" aria-label="Mit Hilfe: halbe Sterne" title="Mit Hilfe = halbe Sterne">🤝 ½</button>`:""}${x.pflicht?`<button data-pfhalb="${esc(x.id)}" aria-label="Nicht 100 Prozent oder nur mit Erinnerung: minus halber Stern" title="Nicht 100 % / nur mit Erinnerung">⚠️ −½</button>`:""}<button data-ok="${esc(x.id)}" aria-label="Allein geschafft: bestätigen">✅</button>`}<button data-no="${esc(x.id)}" aria-label="Ablehnen">✖</button></div>`).join("")}</div>`:"";
   let kidH="";
   if(KID){const b=starBalance(KID),zr=rewards.find(r=>r.id===zielGet()),nx=zr&&+zr.kosten>b?zr:rewards.filter(r=>+r.kosten>b).sort((a,b2)=>(+a.kosten)-(+b2.kosten))[0],np=taskLogs.filter(l=>l.offen&&!l.abgelehnt&&!nurInfo(l)).reduce((a,l)=>a+(+l.sterne||0),0);
     const heute=taskLogs.filter(l=>l.person===KID&&l.datum===today&&!l.abgelehnt).reduce((a,l)=>a+(+l.sterne||0),0),noch=vis.filter(t=>t.person===KID&&!logFor(t)).reduce((a,t)=>a+(tW(t)),0);
@@ -1823,9 +1824,16 @@ document.getElementById("vOther").addEventListener("click",async ev=>{
   const dn=ev.target.closest("[data-done]");
   if(dn){const t=tasks.find(x=>x.id===dn.dataset.done);if(!t||!store)return;if(sternPause(t.person)){pauseToast(t.person);return}const l=logFor(t);
     if(l){if(KID&&!l.offen){toast("Schon bestätigt ✓ Super gemacht!");return}
-      if(!await askConfirm(l.offen?"Abhaken zurücknehmen?":(t.pflicht?`Erledigt zurücknehmen?`:`Erledigt zurücknehmen? ${PNAME[t.person]} verliert dafür ${sF(+l.sterne||0)} ⭐.`),"Zurücknehmen"))return;await store.del(l.id);toast("Zurückgenommen")}
+      if(!await askConfirm(l.offen?"Abhaken zurücknehmen?":(t.pflicht?`Erledigt zurücknehmen?`:`Erledigt zurücknehmen? ${PNAME[t.person]} verliert dafür ${sF(+l.sterne||0)} ⭐.`),"Zurücknehmen"))return;await store.del(l.id);for(const rid of["pfhalb-"+l.id,"pfhalb-"+l.aufgabe+"-"+l.datum])if(redeems.some(r=>r.id===rid))try{await store.del(rid)}catch(e){}toast("Zurückgenommen")}
     else if(KID&&t.foto){kidFoto(t)}
     else if(KID){const w=tW(t),st=capSterne(t.person,today,artVon(t),w);try{await store.add({typ:"erledigt",aufgabe:t.id,person:t.person,sterne:st,datum:today,titel:t.titel,...(t.pflicht?{pflicht:true}:{})})}catch(e){console.error(e);toast("⚠️ Abhaken hat nicht geklappt. Bitte Internet prüfen oder "+ELT()+" Bescheid sagen. ("+(e&&e.code||e&&e.message||"Fehler")+")");return}render();toast(t.pflicht?"✅ Erledigt! Danke, das war eine Pflicht-Aufgabe.":st?`⏳ Super! +${st} ⭐, sobald ${ELT()} bestätigt haben${capTxt(st,w)}`:"✅ Super gemacht! Für heute ist das Sterne-Limit erreicht.");if(ttsAuto())speak(t.pflicht?`Danke, ${PNAME[KID]||""}! ${t.titel} ist erledigt.`:`Super gemacht, ${PNAME[KID]||""}! ${t.titel} ist abgehakt. Du bekommst ${sternTxt(tW(t))}, sobald ${ELT()} bestätigt haben.`)}
+    else if(t.pflicht){
+      sheet(`📌 ${esc(t.titel)}`,`<p class="hint" style="margin-top:0">Wie hat ${esc(PNAME[t.person]||"")} diese Pflicht erledigt?</p>
+        <div class="rate"><button class="btn" id="pfVoll">✅ 100 % richtig<br><small>ohne Erinnerung</small></button><button class="btn ghost" id="pfHalb">⚠️ Nicht ganz / mit Erinnerung<br><small>−½ ⭐</small></button></div>
+        <button class="btn ghost" id="hX" style="width:100%">Abbrechen</button>`);
+      const buchePf=async halbAbzug=>{closeSheet();await store.add({typ:"erledigt",aufgabe:t.id,person:t.person,sterne:0,datum:today,titel:t.titel,pflicht:true,...(halbAbzug?{nichtVoll:true}:{})});
+        if(halbAbzug)await pflichtHalb({id:t.id+"-"+today,person:t.person,titel:t.titel},t);else{popPerson=t.person;toast(`✅ „${t.titel}“ erledigt`)}render()};
+      document.getElementById("pfVoll").onclick=()=>buchePf(false);document.getElementById("pfHalb").onclick=()=>buchePf(true);document.getElementById("hX").onclick=closeSheet}
     else{const voll=tW(t);
       const buche=async hilfe=>{closeSheet();const w=hilfe?halb(voll):voll,st=capSterne(t.person,today,artVon(t),w);await store.add({typ:"erledigt",aufgabe:t.id,person:t.person,sterne:st,datum:today,titel:t.titel,...(hilfe?{mitHilfe:true}:{})});popPerson=t.person;render();if(premOn(3)&&!hilfe)confetti();toast(`${hilfe?"🤝":"⭐"} +${sF(st)} für ${PNAME[t.person]}!${capTxt(st,w)}`)};
       sheet(`✅ ${esc(t.titel)}`,`<p class="hint" style="margin-top:0">Wie hat ${esc(PNAME[t.person]||"")} das geschafft?</p>
@@ -1836,6 +1844,8 @@ document.getElementById("vOther").addEventListener("click",async ev=>{
   const zb=ev.target.closest("[data-ziel]");if(zb){const id=zb.dataset.ziel;zielSet(zielGet()===id?"":id);render();if(zielGet()){const r=rewards.find(x=>x.id===id);toast(`🎯 Dein Sparziel: ${r?r.titel:""}`)}return}
   const fx=ev.target.closest("[data-fix]");if(fx){fixStars(fx.dataset.fix);return}
   const okb=ev.target.closest("[data-ok]");
+  const pfh=ev.target.closest("[data-pfhalb]");
+  if(pfh){const x=taskLogs.find(y=>y.id===pfh.dataset.pfhalb);if(!x)return;const{id,offen,...o}=x;await store.set(id,{...o,nichtVoll:true});await pflichtHalb(x,tasks.find(t=>t.id===x.aufgabe));return}
   const hb=ev.target.closest("[data-half]");
   if(hb){const x=taskLogs.find(y=>y.id===hb.dataset.half);if(!x)return;const{id,offen,...o}=x,st=halb(x.sterne);await store.set(id,{...o,sterne:st,mitHilfe:true});popPerson=x.person;
     toast(`🤝 Mit Hilfe: +${sF(st)} ⭐ für ${PNAME[x.person]}`);return}
@@ -1860,6 +1870,11 @@ const ttsAuto=()=>{try{return localStorage.getItem("fk-tts-auto")!=="0"}catch(e)
 const sternTxt=n=>!n?"Das ist eine Pflicht-Aufgabe":n===0.5?"ein halber Stern":n===1?"ein Stern":`${n} Sterne`;
 const tW=t=>t&&t.pflicht?0:(+t.sterne||1);
 const sternIcons=n=>{n=Math.round((+n||0)*2)/2;const w=Math.floor(n);return n>5?`⭐×${sF(n)}`:"⭐".repeat(w)+(n-w?`<span class="halbst">½</span>`:"")};
+/* 📌 Pflicht nicht 100 % / nur mit Erinnerung: jedes Mal −½ ⭐ */
+const PF_HALB=0.5;
+async function pflichtHalb(l,t){const titel=(t&&t.titel)||l.titel||"Pflicht-Aufgabe";
+  await store.set("pfhalb-"+l.id,{typ:"einloesung",person:l.person,kosten:PF_HALB,titel:`📌 Pflicht nicht ganz richtig: ${titel}`,datum:today,grund:"pflichtHalb",log:l.id});
+  popPerson=l.person;toast(`⚠️ „${titel}“ bestätigt, −½ ⭐ für ${PNAME[l.person]}`)}
 const istPflichtLog=l=>!!(l&&(l.pflicht||(tasks.find(t=>t.id===l.aufgabe)||{}).pflicht));
 const logSt=l=>istPflichtLog(l)?"📌 Pflicht":`+${sF(+l.sterne||0)} ⭐`;
 const noEmo=t=>String(t||"").replace(/\bMin\./g,"Minuten").replace(/\bStd\./g,"Stunde").replace(/€/g," Euro").replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\uFE0F\u200D\u20E3]/gu,"").replace(/\s+/g," ").trim();
@@ -3444,9 +3459,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.25";const APP_BUILD=178;
+const APP_VER="V1.26";const APP_BUILD=179;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -5490,6 +5505,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-16c",d:"2026-12-16",t:"📌 Pflichten: −½ ⭐ wenn nicht 100 %",items:["Beim Bestätigen einer Pflicht-Aufgabe gibt es jetzt den Knopf ⚠️ −½: Wurde sie nicht 100 % richtig oder nur nach Aufforderung/Erinnerung erledigt, wird jedes Mal ½ Stern abgezogen.","Das Kind sieht den Abzug mit Grund im Abzugs-Fenster. Wird das Abhaken zurückgenommen, verschwindet auch der Abzug."]},
   {v:"2026-12-16b",d:"2026-12-16",t:"🔊 Deutlicheres Vorlesen",items:["Deutsch-Aufgaben werden langsamer und in klaren, ganzen Sätzen vorgelesen – ohne Zeichen wie „…“, Klammern oder Striche.","Wo es hilft, werden die Antwort-Möglichkeiten mit vorgelesen (z. B. „der, die, oder das“).","Neuer Knopf 🐢 Langsam: liest die Aufgabe noch langsamer vor. Die Zeit hält dabei an.","Beim Diktat wird das Wort zweimal gesagt. Die App wählt eine bessere deutsche Stimme, wenn das Handy eine hat."]},
   {v:"2026-12-16a",d:"2026-12-16",t:"⏱️ Zeit läuft erst nach dem Vorlesen",items:["In den Lernspielen startet die Zeit erst, wenn die Aufgabe fertig vorgelesen ist. Solange vorgelesen wird, bleibt der Balken blau und voll.","Wird die Frage nochmal angehört (🔊), hält die Zeit währenddessen an.","Beim Vorlesen wird zuerst die Klassenstufe angesagt (z. B. „Klasse 3“). Oben steht sie gut sichtbar mit 🎓."]},
   {v:"2026-12-14b",d:"2026-12-14",t:"🔍 Kein Heranzoomen mehr im Spiel",items:["Schnelles Tippen auf die Zahlen zoomt den Bildschirm nicht mehr heran. Während eines Lernspiels ist das Zoomen ganz aus, danach geht es wieder."]},
