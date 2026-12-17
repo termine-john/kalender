@@ -79,8 +79,9 @@ html{-webkit-text-size-adjust:100%}:root{padding-top:env(safe-area-inset-top,0px
 .sperrbar{display:flex;gap:6px;flex-wrap:wrap;padding:6px 12px 0}.sperrchip{flex:1 1 auto;border:2px solid #e5484d;color:inherit;background:rgba(229,72,77,.08);border-radius:999px;padding:8px 12px;font:inherit;font-weight:800;font-size:.9rem}
 .sperrchip.an{background:#e5484d;color:#fff;animation:spPuls 2s ease-in-out infinite}@keyframes spPuls{50%{opacity:.8}}
 .sperrwahl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
-#sperrOverlay{position:fixed;inset:0;z-index:99999;background:radial-gradient(circle at 50% 30%,#2a1418,#0d0d12);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:#fff}
-#sperrOverlay[hidden]{display:none}.sperrbox{max-width:360px}.sperric{font-size:80px}.sperrbox h2{margin:8px 0}.sperrbis{font-size:1.3rem;font-weight:800;color:#ffb3b5}.sperrgrund{font-size:1.1rem;font-style:italic}
+#sperrOverlay{position:fixed;inset:0;z-index:99999;background:#e00000;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:#fff}
+#sperrOverlay[hidden]{display:none}.sperrbox{max-width:380px}.sperric{font-size:96px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35))}.sperrbox h2{margin:10px 0;font-size:1.7rem;line-height:1.25;font-weight:900;text-shadow:0 2px 6px rgba(0,0,0,.3)}.sperrbis{font-size:1.3rem;font-weight:800;color:#fff;background:rgba(0,0,0,.2);display:inline-block;padding:4px 14px;border-radius:999px}.sperrgrund{font-size:1.15rem;font-style:italic}
+#sperrOverlay .hint{color:#fff;opacity:.95}#sperrOverlay .btn.ghost{color:#fff;border-color:#fff;background:rgba(255,255,255,.15)}
 body.gesperrt{overflow:hidden}
 .tonbox{border:1px solid var(--line);border-radius:14px;padding:10px;margin:6px 0}.tonbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.tonbtns button{flex:1 1 auto;padding:9px 8px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:inherit;font:inherit;font-weight:700}.tonbtns button[aria-pressed="true"]{outline:3px solid var(--accent)}
 .tonwoche{display:inline-flex;gap:4px;margin:4px 0}.tondot{display:inline-flex;flex-direction:column;align-items:center;font-size:18px;line-height:1}.tondot small{font-size:.6rem;opacity:.7}
@@ -3648,9 +3649,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.37";const APP_BUILD=190;
+const APP_VER="V1.38";const APP_BUILD=191;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190,"1.38":191};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
