@@ -76,6 +76,12 @@ html{-webkit-text-size-adjust:100%}:root{padding-top:env(safe-area-inset-top,0px
 @keyframes bstPuls{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
 @keyframes bstZeit{from{width:100%}to{width:0}}
 .bstani.kurz .bst-drache,.bstani.kurz .bst-gross,.bstani.kurz .bst-sterne i{animation:none;opacity:1}
+.tonbox{border:1px solid var(--line);border-radius:14px;padding:10px;margin:6px 0}.tonbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.tonbtns button{flex:1 1 auto;padding:9px 8px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:inherit;font:inherit;font-weight:700}.tonbtns button[aria-pressed="true"]{outline:3px solid var(--accent)}
+.tonwoche{display:inline-flex;gap:4px;margin:4px 0}.tondot{display:inline-flex;flex-direction:column;align-items:center;font-size:18px;line-height:1}.tondot small{font-size:.6rem;opacity:.7}
+.tonkid{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0}.kuehlbtn{min-width:110px;font-size:.95rem;line-height:1.2;border-color:#7cc4ff}
+.kuehl{display:flex;flex-direction:column;align-items:center;gap:8px}.kkreis{width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,#7cc4ff 0%,#3a7bd5 70%);opacity:.9;animation:katmen 8s ease-in-out infinite;margin:20px 0}
+@keyframes katmen{0%,100%{transform:scale(.55)}50%{transform:scale(1)}}.ktext{font-size:1.4rem;font-weight:800}.kzeit{font-size:1.1rem;opacity:.8;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){.kkreis{animation-duration:16s}}
 .techbox{display:flex;gap:10px;align-items:center;border:2px solid #e5484d;background:rgba(229,72,77,.12);border-radius:14px;padding:10px 12px;margin:8px 0}.techic{font-size:30px}
 .pinfo{font-size:.85rem;opacity:.8;margin:0 0 8px}.pschnell{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;scrollbar-width:none}.pschnell button{flex:0 0 auto;font-size:24px;width:46px;height:46px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
 .pwand{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
@@ -1020,7 +1026,7 @@ function splitData(all){
   {const ft=document.querySelector('.tabs [data-view="familie"]');if(ft){ft.classList.toggle("hasbadge",!KID&&(umfNeu()>0||pinnNeu()>0));ekLeucht(ft)}}
   const tb=document.querySelector('[data-view="sterne"]');if(tb)tb.classList.toggle("hasbadge",!KID&&ROLE!=="lesen"&&pendingCount()>0);
 }
-const nurInfo=l=>/^(spiel-|ha-)/.test(String(l.aufgabe||""))&&!+l.sterne;
+const nurInfo=l=>/^(spiel-|ha-|abkuehl|ton)/.test(String(l.aufgabe||""))&&!+l.sterne;
 function pendingCount(){return taskLogs.filter(l=>l.offen&&!l.abgelehnt&&!nurInfo(l)).length+redeems.filter(r=>r.offen).length}
 const KIDKEY=/^[a-z0-9_-]{1,20}$/;
 function setKid(p,g){if(VORSCHAU)return;p=p&&KIDKEY.test(p)?p:"";g=!!(g&&p);if(p===KID&&g===KIDGEM)return;KID=p;KIDGEM=g;
@@ -1755,7 +1761,7 @@ function renderStars(){
   const rws=rewards.slice().sort((a,b)=>(+a.kosten)-(+b.kosten)).map(r=>`<div class="rw${KID&&zielGet()===r.id?" ziel":""}"><div class="rw-head"><b>${KID&&zielGet()===r.id?"🎯 ":""}${esc(r.titel)}</b><span class="st" style="color:var(--star);font-weight:700">${+r.kosten} ⭐</span></div>${+r.proMonat?`<span class="meta">max. ${+r.proMonat}× im Monat${P.length===1?` · diesen Monat noch ${Math.max(0,+r.proMonat-imMonat(P[0][0],r))}×`:""}</span>`:""}
     <div class="rw-btns">${P.map(([k,n])=>`<button data-redeem="${esc(r.id)}" data-who="${k}" ${verfuegbar(k,r)>=+r.kosten&&!monatVoll(k,r)?"":"disabled"}>${KID?(verfuegbar(k,r)>=+r.kosten?"🎁 Einlösen":`🔒 noch ${sF(+r.kosten-verfuegbar(k,r))} ⭐`):"Einlösen für "+esc(n)}</button>`).join("")}${KID&&+r.kosten>verfuegbar(KID,r)?`<button data-ziel="${esc(r.id)}">${zielGet()===r.id?"✖ Kein Sparziel":"🎯 Sparziel"}</button>`:""}<button data-rwedit="${esc(r.id)}">Bearbeiten</button></div></div>`).join("");
   const last=redeems.filter(r=>!r.truhe).sort((a,b)=>a.datum<b.datum?1:-1).slice(0,5).map(r=>`<li>${fmt(r.datum)}: ${esc(PNAME[r.person]||"")} hat „${esc(r.titel)}“ eingelöst (−${+r.kosten} ⭐)${r.offen?" · ⏳ wartet auf Bestätigung":""}</li>`).join("");
-  const pend=[...taskLogs.filter(l=>l.offen&&!l.abgelehnt&&!((String(l.aufgabe||"").startsWith("spiel-")||String(l.aufgabe||"").startsWith("ha-"))&&!+l.sterne)).map(l=>({id:l.id,foto:!!l.foto,pflicht:istPflichtLog(l),hilfeOk:!!tasks.find(t=>t.id===l.aufgabe)&&+l.sterne>0,txt:`${l.foto?"📸 ":""}${esc(PNAME[l.person]||"")}: „${esc(l.titel)}“${l.aufgabe==="rad"?"":" erledigt"}${l.hilfe!=null?`<br>${hilfeBadge(l)}`:""}`,st:l.aufgabe==="rad"&&!+l.sterne?"🎁":logSt(l)})),...redeems.filter(r=>r.offen).map(r=>r.geldspiel?{id:r.id,txt:`${esc(PNAME[r.person]||"")}: Geld-Profi ${monName(r.geldspiel)} – ${r.wahl==="bar"?`bitte ${ctEuro(geldSpielSiege(r.person,r.geldspiel)*GELD_SPIEL_CENT)} bar auszahlen (✅ wenn erledigt)`:`möchte ${ctEuro(+r.betrag)} sparen`}`,st:"💶"}:({id:r.id,txt:`${esc(PNAME[r.person]||"")} möchte „${esc(r.titel)}“ einlösen`,st:`−${+r.kosten} ⭐`}))];
+  const pend=[...taskLogs.filter(l=>l.offen&&!l.abgelehnt&&!nurInfo(l)).map(l=>({id:l.id,foto:!!l.foto,pflicht:istPflichtLog(l),hilfeOk:!!tasks.find(t=>t.id===l.aufgabe)&&+l.sterne>0,txt:`${l.foto?"📸 ":""}${esc(PNAME[l.person]||"")}: „${esc(l.titel)}“${l.aufgabe==="rad"?"":" erledigt"}${l.hilfe!=null?`<br>${hilfeBadge(l)}`:""}`,st:l.aufgabe==="rad"&&!+l.sterne?"🎁":logSt(l)})),...redeems.filter(r=>r.offen).map(r=>r.geldspiel?{id:r.id,txt:`${esc(PNAME[r.person]||"")}: Geld-Profi ${monName(r.geldspiel)} – ${r.wahl==="bar"?`bitte ${ctEuro(geldSpielSiege(r.person,r.geldspiel)*GELD_SPIEL_CENT)} bar auszahlen (✅ wenn erledigt)`:`möchte ${ctEuro(+r.betrag)} sparen`}`,st:"💶"}:({id:r.id,txt:`${esc(PNAME[r.person]||"")} möchte „${esc(r.titel)}“ einlösen`,st:`−${+r.kosten} ⭐`}))];
   const pendH=!KID&&!READONLY&&pend.length?`<h3 class="sec">✅ Zu bestätigen</h3><div class="tasklist">${pend.map(x=>`<div class="task pend"><span>${x.txt} <b style="color:var(--star)">${x.st}</b></span>${x.foto?`<button data-rate="${esc(x.id)}" aria-label="Foto ansehen und bewerten">📸 ansehen</button>`:`${x.hilfeOk?`<button data-half="${esc(x.id)}" aria-label="Mit Hilfe: halbe Sterne" title="Mit Hilfe = halbe Sterne">🤝 ½</button>`:""}${x.pflicht?`<button data-pfhalb="${esc(x.id)}" aria-label="Nicht 100 Prozent oder nur mit Erinnerung: minus halber Stern" title="Nicht 100 % / nur mit Erinnerung">⚠️ −½</button>`:""}<button data-ok="${esc(x.id)}" aria-label="Allein geschafft: bestätigen">✅</button>`}<button data-no="${esc(x.id)}" aria-label="Ablehnen">✖</button></div>`).join("")}</div>`:"";
   let kidH="";
   if(KID){const b=starBalance(KID),zr=rewards.find(r=>r.id===zielGet()),nx=zr&&+zr.kosten>b?zr:rewards.filter(r=>+r.kosten>b).sort((a,b2)=>(+a.kosten)-(+b2.kosten))[0],np=taskLogs.filter(l=>l.offen&&!l.abgelehnt&&!nurInfo(l)).reduce((a,l)=>a+(+l.sterne||0),0);
@@ -1783,6 +1789,7 @@ function renderStars(){
     ${frOffen.length?THEMEN.filter(x=>x[0]!=="pflicht").map(([k,ic,nm])=>{const ts=frOffen.filter(t=>taskThema(t)===k);if(!ts.length)return"";
       return `<div class="kgrp"><div class="kgrpk"><span class="kgi">${ic}</span><b>${esc(nm)}</b><span class="meta">${ts.length} ${ts.length===1?"Aufgabe":"Aufgaben"} · ${sF(ts.reduce((a,t)=>a+tW(t),0))} ⭐</span></div><div class="tasklist">${ts.map(row).join("")}</div></div>`}).join(""):`<p class="hint">${fr.length?"🎉 Alles erledigt für heute! Super!":"Gerade keine Aufgaben mit Sternen."}</p>`}
     ${frFertig.length?`<details class="mehrk kfertig"><summary>✅ Schon erledigt (${frFertig.length})</summary><div class="mehrin tasklist">${frFertig.map(row).join("")}</div></details>`:""}
+    ${tonKidHTML()}
     ${pinnHTML()}
     ${karteHTML(KID)}
     ${verhKidHTML()}
@@ -1812,7 +1819,7 @@ function renderStars(){
       <div class="actions" style="margin:8px 0">${TTS_OK&&tasks.length?`<button class="btn ghost" id="ttsBtn">🔊 Vorlesen</button>`:""}<button class="btn ghost" id="histBtn">📜 Verlauf</button></div>
       ${persons().filter(([k])=>tasks.some(t=>t.person===k)).map(([k,n])=>`<button class="btn ghost" data-vorschau="${k}" style="width:100%;margin:6px 0">👀 So sieht ${esc(n)} die App</button>`).join("")}
       ${persons().filter(([k])=>spielAbzugCfg()[k]).map(([k])=>nachholHTML(k)).join("")}
-      ${verhElternHTML()}
+      ${verhElternHTML()}${tonElternHTML()}
       ${tageHTML()}
       ${radWochenHTML()}
       ${radHTML()}
@@ -1842,7 +1849,7 @@ function renderStars(){
   document.querySelectorAll("[data-radd]").forEach(b=>b.onclick=()=>openRewardSheet(null));
   }
   {const kb=document.getElementById("kpBtn");if(kb)kb.onclick=kidPackSheet}
-  document.getElementById("histBtn").onclick=()=>showHistory(KID||"");wireSpiele();if(KID){wireUmfragen();wireGeldWahl();wireVerhKid();wireSchuleKid();wireKarte(KID);wirePinn()}else{wireVerhEltern();wireSchuleEltern();wireQuestEinst()}wireVerhWoche();wireAbzug();wireBonus();wireLimit();wireHilfen();wireGeld();
+  document.getElementById("histBtn").onclick=()=>showHistory(KID||"");wireSpiele();if(KID){wireUmfragen();wireGeldWahl();wireVerhKid();wireSchuleKid();wireKarte(KID);wirePinn();{const kg=document.getElementById("kuehlGo");if(kg)kg.onclick=abkuehlen}}else{wireVerhEltern();wireSchuleEltern();wireQuestEinst();wireTon()}wireVerhWoche();wireAbzug();wireBonus();wireLimit();wireHilfen();wireGeld();
   document.querySelectorAll("[data-rad]").forEach(b=>b.onclick=()=>radDrehen(b.dataset.rad));
   document.querySelectorAll("[data-abzshow]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();showAbz(b.dataset.abzshow)});
   if(KID){setTimeout(neueAbz,900);setTimeout(minusPopup,2000);setTimeout(truhePopup,3500);{const ts=document.getElementById("techSay");if(ts)ts.onclick=()=>speak(ohneEmoji(TECH_TXT))}if(techWeniger(KID))setTimeout(techMelden,2200);setTimeout(plusPopup,2600);setTimeout(vhPopup,3200);setTimeout(radAuto,1500)}
@@ -2026,7 +2033,7 @@ function abzugPlan(){
     let bal=starBalance(p);const start=ab>addDays(today,-30)?ab:addDays(today,-30);
     for(let d=start;d<today;d=addDays(d,1)){
       if(redeems.some(r=>r.id===`abzug-${p}-${d}`))continue;
-      if(taskLogs.some(l=>l.person===p&&l.datum===d&&l.aufgabe!=="korrektur"))continue;
+      if(taskLogs.some(l=>l.person===p&&l.datum===d&&l.aufgabe!=="korrektur"&&!/^(ton|abkuehl)/.test(l.aufgabe||"")))continue;
       if(istWeg(p,d)||manuellAus(p,d))continue;
       if(abzugTag(p,d,out)>=MAX_ABZUG_TAG)continue;
       if(bal<=0)continue;bal--;out.push([p,d,"",1]);
@@ -2210,7 +2217,7 @@ function wireVerhEltern(){vhWecker();document.querySelectorAll("[data-vhe]").for
 function hilfeMark(L,sp){const x=L.filter(l=>l.aufgabe==="spiel-"+sp&&l.hilfe!=null);if(!x.length)return"";const m=Math.min(...x.map(l=>+l.hilfe));const h=hilfeStufe(m);return h&&m>=30?`<span title="${esc(x.map(l=>(l.hilfeGr||[]).join(" · ")).join(" | "))}">${h[0]}</span>`:""}
 function tageHTML(){if(KID)return"";
   const P=persons().filter(([k])=>tasks.some(t=>t.person===k));if(!P.length)return"";
-  const tag=(p,d)=>{const L=taskLogs.filter(l=>l.person===p&&l.datum===d&&l.aufgabe!=="korrektur"),sp=L.filter(l=>String(l.aufgabe||"").startsWith("spiel-")),ta=L.filter(l=>!/^(spiel-|ha-)/.test(String(l.aufgabe||""))&&l.aufgabe!=="bonus"&&!String(l.id||"").match(/^(perfekt|serie|zins)/));
+  const tag=(p,d)=>{const L=taskLogs.filter(l=>l.person===p&&l.datum===d&&l.aufgabe!=="korrektur"),sp=L.filter(l=>String(l.aufgabe||"").startsWith("spiel-")),ta=L.filter(l=>!/^(spiel-|ha-|ton|abkuehl)/.test(String(l.aufgabe||""))&&l.aufgabe!=="bonus"&&!String(l.id||"").match(/^(perfekt|serie|zins)/));
     const plus=L.filter(l=>!l.offen&&!l.abgelehnt).reduce((a,l)=>a+(+l.sterne||0),0),minus=redeems.filter(r=>r.person===p&&r.datum===d&&r.auto).reduce((a,r)=>a+(+r.kosten||0),0);
     const flag=istWeg(p,d)?"🏠 "+UMG_TXT():manuellAus(p,d)?"⏸️ Pause":"";
     return `<div class="tagzeile"><div class="tagkopf"><b>${d===today?"Heute":fmt(d)}</b><span>${plus?`<span class="plus">+${sF(plus)} ⭐</span>`:""}${minus?` <span class="minus2">−${sF(minus)} ⭐</span>`:""}</span></div>
@@ -3027,6 +3034,36 @@ function spielStart(sp){
   document.querySelectorAll("[data-sp]").forEach(b=>b.onclick=()=>spielRunde(sp,b.dataset.sp));
   document.getElementById("spX").onclick=closeSheet;
 }
+/* ================= 🤝 Ton-Ampel (🟢 = +1 ⭐ Respekt-Bonus) & 🧊 Abkühl-Pause ================= */
+const TON={gruen:["🟢","Respektvoller Ton",1],gelb:["🟡","Ton: ging so",0],rot:["🔴","Ton: frech",0]};
+const tonLog=(p,d)=>taskLogs.find(l=>l.id===`ton-${p}-${d}`);
+function tonWocheHTML(p){const mo=mondayOf(today);return [0,1,2,3,4,5,6].map(i=>{const d=addDays(mo,i),l=tonLog(p,d);return `<span class="tondot" title="${WDL[parse(d).getDay()]}">${l&&TON[l.ton]?TON[l.ton][0]:d>today?"·":"⚪"}<small>${WDL[parse(d).getDay()].slice(0,2)}</small></span>`}).join("")}
+function tonElternHTML(){if(KID||READONLY||ROLE!=="schreiben")return"";const P=persons().filter(([k])=>tasks.some(t=>t.person===k));if(!P.length)return"";
+  return `<h3 class="sec">🤝 Ton heute</h3>${P.map(([k,n])=>{const l=tonLog(k,today),pa=taskLogs.filter(x=>x.person===k&&x.aufgabe==="abkuehl"&&x.datum===today).length;
+    return `<div class="tonbox"><b>${esc(n)}</b> <span class="tonwoche">${tonWocheHTML(k)}</span>
+    <div class="tonbtns">${Object.entries(TON).map(([c,[ic,t,st]])=>`<button data-ton="${k}|${c}" aria-pressed="${!!(l&&l.ton===c)}">${ic} ${c==="gruen"?"Respektvoll +1 ⭐":c==="gelb"?"Ging so":"Frech"}</button>`).join("")}</div>
+    ${pa?`<p class="hint" style="margin:4px 0 0">🧊 ${esc(n)} hat sich heute ${pa>1?pa+"× ":""}selbst eine Abkühl-Pause genommen. Super Schritt – gern loben! 👍</p>`:""}</div>`}).join("")}
+  <p class="hint">Grün gibt 1 ⭐ Respekt-Bonus. Gelb und Rot ziehen nichts ab – sie zeigen nur, wie der Tag war.</p>`}
+function wireTon(){document.querySelectorAll("[data-ton]").forEach(b=>b.onclick=async()=>{const [k,c]=b.dataset.ton.split("|"),[ic,t,st]=TON[c],alt=tonLog(k,today);
+  if(alt&&alt.ton===c){try{await store.del(alt.id);toast("Ton-Ampel für heute zurückgesetzt")}catch(e){}return}
+  try{await store.set(`ton-${k}-${today}`,{typ:"erledigt",aufgabe:"ton",person:k,sterne:st,datum:today,titel:`${ic} ${t}`,ton:c});popPerson=k;toast(c==="gruen"?`🤝 ${PNAME[k]}: Respekt-Bonus +1 ⭐`:`${ic} Ton für heute gespeichert`)}catch(e){toast("Speichern ging nicht")}})}
+function tonKidHTML(){if(!KID)return"";const l=tonLog(KID,today);
+  return `<div class="tonkid"><div><b>🤝 Mein Ton diese Woche</b><div class="tonwoche">${tonWocheHTML(KID)}</div><span class="meta">${l&&l.ton==="gruen"?"Heute: 🟢 Respekt-Bonus +1 ⭐":"🟢 = 1 ⭐ Respekt-Bonus"}</span></div>
+    <button class="btn ghost kuehlbtn" id="kuehlGo">🧊 Ich brauche<br>eine Pause</button></div>`}
+function abkuehlen(){spielBelegt();const DAUER=300;let rest=DAUER,phase=0,laut=TTS_OK&&ttsAuto();
+  sheet("🧊 Abkühl-Pause",`<div class="kuehl"><div class="kkreis" id="kKreis"></div><div class="ktext" id="kTxt">Einatmen …</div><div class="kzeit" id="kZeit">5:00</div>
+    <p class="hint" style="text-align:center">Atme mit dem Kreis: Wenn er groß wird, einatmen. Wenn er klein wird, ausatmen.</p>
+    <div class="actions"><button class="btn" id="kFertig">💙 Ich bin wieder ruhig</button><button class="btn ghost" id="kLaut">${laut?"🔇 Stimme aus":"🔊 Stimme an"}</button></div></div>`);
+  if(laut)speak("Gut, dass du dir eine Pause nimmst. Atme mit dem Kreis.",null,.7);
+  const tick=setInterval(()=>{const z=document.getElementById("kZeit");if(!z){clearInterval(tick);spielFrei();return}rest--;z.textContent=`${Math.floor(rest/60)}:${String(rest%60).padStart(2,"0")}`;
+    if(rest%4===0){phase=1-phase;const t=document.getElementById("kTxt");if(t)t.textContent=phase?"Ausatmen …":"Einatmen …";if(laut)speak(phase?"aus":"ein",null,.6)}
+    if(rest<=0){clearInterval(tick);ende()}},1000);
+  const ende=async()=>{clearInterval(tick);try{speechSynthesis.cancel()}catch(e){}
+    try{await store.add({typ:"erledigt",aufgabe:"abkuehl",person:KID,sterne:0,datum:today,titel:"🧊 Abkühl-Pause genommen"})}catch(e){}
+    sheet("🧊 Abkühl-Pause",`<div style="text-align:center;font-size:56px">💙</div><p style="text-align:center;font-size:1.1rem"><b>Super, dass du dir eine Pause genommen hast!</b><br>Das ist richtig stark.</p><button class="btn" id="kOk" style="width:100%">Weiter</button>`);
+    document.getElementById("kOk").onclick=closeSheet;if(laut)speak("Super, dass du dir eine Pause genommen hast. Das ist richtig stark.",null,.75)};
+  document.getElementById("kFertig").onclick=ende;
+  document.getElementById("kLaut").onclick=e=>{laut=!laut;e.target.textContent=laut?"🔇 Stimme aus":"🔊 Stimme an";if(!laut)try{speechSynthesis.cancel()}catch(x){}}}
 /* ================= 💬 Familien-Pinnwand (bei aktiver Verschlüsselung Ende-zu-Ende geschützt) ================= */
 let pinnListe=[];
 const PFARB={gelb:"#ffe27a",rosa:"#ffb3c7",gruen:"#b6f0a8",blau:"#a8d8ff"};
@@ -3574,9 +3611,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.34";const APP_BUILD=187;
+const APP_VER="V1.35";const APP_BUILD=188;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -5622,6 +5659,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-17e",d:"2026-12-17",t:"🤝 Ton-Ampel & 🧊 Abkühl-Pause",items:["Neu in der Übersicht: Ton-Ampel für jeden Tag. 🟢 Respektvoll gibt 1 ⭐ Respekt-Bonus, 🟡 und 🔴 ziehen nichts ab – sie zeigen nur, wie der Tag war.","Kinder sehen ihre Ton-Woche als Punkte (🟢🟡🔴).","Neuer Knopf für Kinder: 🧊 Ich brauche eine Pause – 5 Minuten mit Atem-Kreis und Timer. Eltern sehen, wenn das Kind sich selbst eine Pause genommen hat."]},
   {v:"2026-12-17d",d:"2026-12-17",t:"📌 Abzug je offener Pflicht",items:["Bleiben Pflicht-Aufgaben unerledigt, gibt es jetzt für jede einzelne 1 ⭐ Abzug (statt 1 ⭐ pro Tag). An Tagen beim anderen Elternteil und an Pausentagen gibt es keinen Abzug.","Das Tageslimit von 2 ⭐ gilt weiter für die übrigen automatischen Abzüge."]},
   {v:"2026-12-17c",d:"2026-12-17",t:"📋 Neue Aufgaben",items:["Neue Aufgaben für Kinder: Tisch decken und abräumen alleine (2 ⭐), Spülmaschine ausräumen, Frühstück selbst machen, beim Kochen helfen, Kleidung rauslegen, morgens ohne Erinnerung fertig (2 ⭐), Zimmer-Blitz, Fische füttern, Wäsche sortieren, Staubsaugen (2 ⭐)."]},
   {v:"2026-12-17b",d:"2026-12-17",t:"🧸 Neustart im Kindergarten",items:["John fängt in allen Lernspielen neu bei den Kindergarten-Aufgaben an und arbeitet sich von dort hoch.","Neu für Eltern: Unter Sterne → Spiele → „🎓 Startstufe festlegen“ kann die Stufe für jedes Kind gesetzt werden (Kindergarten bis Klasse 3)."]},
