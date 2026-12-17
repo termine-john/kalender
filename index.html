@@ -2880,7 +2880,13 @@ function stufeTage(p,sp,stf,plusHeute){const T=new Set(taskLogs.filter(l=>l.pers
   try{const L=JSON.parse(localStorage.getItem(`fk-stufetage-${sp}-${p}`)||"{}");if(+L.s===stf)(L.t||[]).forEach(d=>T.add(d))}catch(e){}
   if(plusHeute)T.add(today);return T}
 function stufeTagMerken(p,sp,stf){try{const k=`fk-stufetage-${sp}-${p}`,L=JSON.parse(localStorage.getItem(k)||"{}"),t=+L.s===stf?(L.t||[]):[];if(!t.includes(today))t.push(today);localStorage.setItem(k,JSON.stringify({s:stf,t:t.slice(-10)}))}catch(e){}}
-function spielStufe(p,sp){try{const raw=localStorage.getItem(`fk-stufe-${sp}-${p}`);let v=raw===null?NaN:+raw;if(isNaN(v)){const o=+localStorage.getItem(`fk-lvl-${sp}-${p}`)||1;v=o>=3?9:o===2?5:1}return Math.min(STUFE_MAX,Math.max(STUFE_MIN,v))}catch(e){return 1}}
+/* Eltern können die Startstufe festlegen (gilt auf dem Kinder-Handy beim nächsten Öffnen) */
+function stufeVorgabe(p){const c=(FAMCONF&&FAMCONF.stufeSet)||{};if(c[p])return c[p];
+  if(typeof PREM!=="undefined"&&PREM.gruender&&/^john$/i.test(PNAME[p]||""))return {v:-8,ts:"2026-12-17T15:55:00Z"};return null}
+function stufeVorgabeAnwenden(p){const o=stufeVorgabe(p);if(!o)return;const k=`fk-stufeset-${p}`;try{if(localStorage.getItem(k)===o.ts)return;
+  for(const sp of Object.keys(SPIELE)){localStorage.setItem(`fk-stufe-${sp}-${p}`,String(o.v));localStorage.removeItem(`fk-stufetage-${sp}-${p}`);localStorage.removeItem(`fk-klfehl-${sp}-${p}`)}
+  localStorage.setItem(k,o.ts)}catch(e){}}
+function spielStufe(p,sp){stufeVorgabeAnwenden(p);try{const raw=localStorage.getItem(`fk-stufe-${sp}-${p}`);let v=raw===null?NaN:+raw;if(isNaN(v)){const o=+localStorage.getItem(`fk-lvl-${sp}-${p}`)||1;v=o>=3?9:o===2?5:1}return Math.min(STUFE_MAX,Math.max(STUFE_MIN,v))}catch(e){return 1}}
 function setSpielStufe(p,sp,v){try{localStorage.setItem(`fk-stufe-${sp}-${p}`,String(Math.min(STUFE_MAX,Math.max(STUFE_MIN,v))))}catch(e){}}
 const stufeLvl=v=>v<=4?1:v<=12?2:3,stufeKlasse=v=>v>=11?3:v>=1?2:v>=-2?1:v>=-5?0:-1;
 /* Klassen: Kindergarten = Stufe −8…−6, Vorschule = −5…−3, Klasse 1 = −2…0, Klasse 2 = 1…10, Klasse 3 = 11…20 */
@@ -3438,9 +3444,16 @@ function spieleHTML(){
   const p=KID,frei=p?Math.max(0,spielLimit()-spielHeute(p)):0;
   return `<h3 class="sec">🎮 Lernspiele</h3>
     <div class="actions"><button class="btn${KID?"":" ghost"}" data-spiel="mathe">🧮 Mathe-Blitz</button><button class="btn${KID?"":" ghost"}" data-spiel="deutsch">✏️ Deutsch-Detektiv</button><button class="btn${KID?"":" ghost"}" data-spiel="uhr">🕐 Uhr-Profi</button><button class="btn${KID?"":" ghost"}" data-spiel="geld">💶 Geld-Profi</button></div>
-    <p class="hint">${KID?(spielLimit()?(frei?`Heute kannst du noch <b>${frei} ⭐</b> erspielen. Alle 10 Aufgaben lösen, mindestens 9 richtig = 1 ⭐.`:"Für heute hast du alle Spiele-Sterne. Üben geht trotzdem!"):"Spielen zum Üben, Sterne gibt es dafür gerade nicht."):`Für die 2.–3. Klasse, mit Zeitlimit und Stufen, die sich anpassen. Sterne pro Tag aus Spielen: <select id="spLim" aria-label="Tageslimit">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${spielLimit()===n?"selected":""}>${n}</option>`).join("")}</select>`}</p>`;
+    <p class="hint">${KID?(spielLimit()?(frei?`Heute kannst du noch <b>${frei} ⭐</b> erspielen. Alle 10 Aufgaben lösen, mindestens 9 richtig = 1 ⭐.`:"Für heute hast du alle Spiele-Sterne. Üben geht trotzdem!"):"Spielen zum Üben, Sterne gibt es dafür gerade nicht."):`Für die 2.–3. Klasse, mit Zeitlimit und Stufen, die sich anpassen. Sterne pro Tag aus Spielen: <select id="spLim" aria-label="Tageslimit">${[0,1,2,3,4,5].map(n=>`<option value="${n}" ${spielLimit()===n?"selected":""}>${n}</option>`).join("")}</select>`}</p>${KID||READONLY||ROLE!=="schreiben"?"":stufeEinstHTML()}`;
 }
+const KL_START=[[-8,"🧸 Kindergarten"],[-5,"🎒 Vorschule"],[-2,"1️⃣ Klasse 1"],[1,"2️⃣ Klasse 2"],[11,"3️⃣ Klasse 3"]];
+function stufeEinstHTML(){const P=persons().filter(([k])=>tasks.some(t=>t.person===k));if(!P.length)return"";
+  return `<details class="mehrk"><summary>🎓 Startstufe festlegen</summary><div class="mehrin"><p class="hint">Setzt Mathe, Deutsch, Uhr und Geld auf den Anfang dieser Stufe. Gilt auf dem Kinder-Handy beim nächsten Öffnen. Danach passt sich die Stufe wieder automatisch an.</p>
+    ${P.map(([k,n])=>{const o=stufeVorgabe(k);return `<div class="row2"><label class="f">${esc(n)}<select data-stset="${k}">${KL_START.map(([v,t])=>`<option value="${v}" ${o&&o.v===v?"selected":""}>${t}</option>`).join("")}</select></label><button class="btn ghost" data-stok="${k}" style="align-self:end">Übernehmen</button></div>`}).join("")}</div></details>`}
 function wireSpiele(){
+  document.querySelectorAll("[data-stok]").forEach(b=>b.onclick=async()=>{const k=b.dataset.stok,v=+document.querySelector(`[data-stset="${k}"]`).value,t=(KL_START.find(x=>x[0]===v)||[])[1]||"";
+    if(!await askConfirm(`${PNAME[k]} fängt in allen Lernspielen neu an: ${t}. Weiter?`,"Übernehmen",false))return;
+    const c={...((FAMCONF&&FAMCONF.stufeSet)||{}),[k]:{v,ts:nowISO()}};try{await store.conf({stufeSet:c});FAMCONF.stufeSet=c;toast(`✅ ${PNAME[k]}: ${t}`)}catch(e){toast("Speichern ging nicht")}});
   document.querySelectorAll("[data-spiel]").forEach(b=>b.onclick=()=>spielStart(b.dataset.spiel));
   const s=document.getElementById("spLim");if(s)s.onchange=async()=>{try{await store.conf({spielLimit:+s.value});FAMCONF.spielLimit=+s.value;toast(`Tageslimit: ${s.value} ⭐`)}catch(e){toast("Speichern ging nicht")}};
 }
@@ -3551,9 +3564,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.30";const APP_BUILD=183;
+const APP_VER="V1.31";const APP_BUILD=184;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -5597,6 +5610,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-17b",d:"2026-12-17",t:"🧸 Neustart im Kindergarten",items:["John fängt in allen Lernspielen neu bei den Kindergarten-Aufgaben an und arbeitet sich von dort hoch.","Neu für Eltern: Unter Sterne → Spiele → „🎓 Startstufe festlegen“ kann die Stufe für jedes Kind gesetzt werden (Kindergarten bis Klasse 3)."]},
   {v:"2026-12-17a",d:"2026-12-17",t:"🎓 Runter bis Kindergarten & langsamer vorlesen",items:["Klappt eine Klassenstufe nicht (3 Runden unter 9 richtigen an mindestens 2 Tagen), geht es automatisch eine Klasse runter: Klasse 3 → Klasse 2 → Klasse 1 → Vorschule → Kindergarten.","Neue leichte Aufgaben mit Bildern: Zählen, Plus/Minus mit Bildern, Anlaute, Reime, Silben klatschen, Wort zum Bild finden. Alles wird automatisch vorgelesen.","Wer es wieder schafft, steigt wie gewohnt nach 3 guten Tagen auf.","Alles wird jetzt spürbar langsamer vorgelesen."]},
   {v:"2026-12-16e",d:"2026-12-16",t:"🏴‍☠️ Schatztruhe",items:["Ab Sonntag, 20.12., wandert jeden Sonntag automatisch die Hälfte der Sterne, die älter als 7 Tage sind, in die Schatztruhe.","Truhen-Sterne sind sicher: Abzüge kommen nie an die Truhe ran.","Jeden Monat gibt es 10 % Zinsen auf die Truhe.","Truhen-Sterne können für große Belohnungen ab 100 ⭐ benutzt werden – sie werden dann automatisch zuerst genommen.","Das Kind sieht Kontostand und Truhe nebeneinander und bekommt beim Einzahlen eine kleine Animation mit Vorlesen."]},
   {v:"2026-12-16d",d:"2026-12-16",t:"🎮 9 von 10 & mitwachsende Stufen",items:["Für einen Stern in Mathe, Deutsch, Uhr und Geld braucht man jetzt mindestens 9 von 10 richtigen.","Die Stufe wird schwerer, wenn an 3 verschiedenen Tagen mindestens 9 richtig waren. Nach jeder Runde zeigen 🟩⬜⬜, wie viele Tage noch fehlen.","Bei 5 oder weniger richtigen wird es wie bisher wieder etwas leichter."]},
