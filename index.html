@@ -1870,7 +1870,7 @@ document.getElementById("vOther").addEventListener("click",async ev=>{
   const dn=ev.target.closest("[data-done]");
   if(dn){const t=tasks.find(x=>x.id===dn.dataset.done);if(!t||!store)return;if(sternPause(t.person)){pauseToast(t.person);return}const l=logFor(t);
     if(l){if(KID&&!l.offen){toast("Schon bestätigt ✓ Super gemacht!");return}
-      if(!await askConfirm(l.offen?"Abhaken zurücknehmen?":(t.pflicht?`Erledigt zurücknehmen?`:`Erledigt zurücknehmen? ${PNAME[t.person]} verliert dafür ${sF(+l.sterne||0)} ⭐.`),"Zurücknehmen"))return;await store.del(l.id);for(const rid of["pfhalb-"+l.id,"pfhalb-"+l.aufgabe+"-"+l.datum])if(redeems.some(r=>r.id===rid))try{await store.del(rid)}catch(e){}toast("Zurückgenommen")}
+      if(!await askConfirm(l.offen?"Abhaken zurücknehmen?":(t.pflicht?`Erledigt zurücknehmen?`:`Erledigt zurücknehmen? ${PNAME[t.person]} verliert dafür ${sF(+l.sterne||0)} ⭐.`),"Zurücknehmen"))return;await store.del(l.id);for(const rid of["pfhalb-"+l.id,"pfhalb-"+l.aufgabe+"-"+l.datum,...(istPflichtLog(l)?["pflichtbonus-"+l.person+"-"+l.datum]:[])])if(redeems.some(r=>r.id===rid))try{await store.del(rid)}catch(e){}toast("Zurückgenommen")}
     else if(KID&&t.foto){kidFoto(t)}
     else if(KID){const w=tW(t),st=capSterne(t.person,today,artVon(t),w);try{await store.add({typ:"erledigt",aufgabe:t.id,person:t.person,sterne:st,datum:today,titel:t.titel,...(t.pflicht?{pflicht:true}:{})})}catch(e){console.error(e);toast("⚠️ Abhaken hat nicht geklappt. Bitte Internet prüfen oder "+ELT()+" Bescheid sagen. ("+(e&&e.code||e&&e.message||"Fehler")+")");return}render();toast(t.pflicht?"✅ Erledigt! Danke, das war eine Pflicht-Aufgabe.":st?`⏳ Super! +${st} ⭐, sobald ${ELT()} bestätigt haben${capTxt(st,w)}`:"✅ Super gemacht! Für heute ist das Sterne-Limit erreicht.");if(ttsAuto())speak(t.pflicht?`Danke, ${PNAME[KID]||""}! ${t.titel} ist erledigt.`:`Super gemacht, ${PNAME[KID]||""}! ${t.titel} ist abgehakt. Du bekommst ${sternTxt(tW(t))}, sobald ${ELT()} bestätigt haben.`)}
     else if(t.pflicht){
@@ -1998,6 +1998,9 @@ const abzugCfg=()=>{const a=FAMCONF&&FAMCONF.abzug;return a&&typeof a==="object"
 const SPIEL_ABZUG=2,MAX_ABZUG_TAG=2,NACHHOL_TAGE=5,PFLICHT_ABZUG=1;
 const pflichtAbzugCfg=()=>{const a=FAMCONF&&FAMCONF.pflichtAbzug;return a&&typeof a==="object"?a:{}};
 /* Tägliche Pflicht-Aufgaben, die an Tag d fällig waren und nicht erledigt wurden */
+const PFLICHT_BONUS=3,PFB_AB="2026-12-17";
+function pflichtStand(p,d){const due=tasks.filter(t=>t.person===p&&t.pflicht&&(t.wiederholung==="taeglich"||bedarfAm(t,d))&&String(t.erstellt||"")<=d&&!taskFrei(t,d));
+  const L=due.map(t=>taskLogs.find(l=>l.aufgabe===t.id&&l.datum===d&&!l.abgelehnt));return {n:due.length,fertig:L.filter(Boolean).length,alle:L.every(Boolean),bestaetigt:L.every(l=>l&&!l.offen)}}
 const pflichtOffen=(p,d)=>tasks.filter(t=>t.person===p&&t.pflicht&&(t.wiederholung==="taeglich"||bedarfAm(t,d))&&String(t.erstellt||"")<=d&&!taskFrei(t,d)&&!taskLogs.some(l=>l.aufgabe===t.id&&l.datum===d&&!l.abgelehnt));
 /* Nachholen: Für jeden Abzug-Tag kann das Kind innerhalb von 5 (aktiven) Tagen je 1 Extra-Runde Mathe UND Deutsch schaffen (zusätzlich zur Tagespflicht) – dann gibt es die Sterne dieses Tages zurück. */
 const runden=(p,d,sp)=>taskLogs.filter(l=>l.person===p&&l.datum===d&&l.aufgabe==="spiel-"+sp).length;
@@ -2234,7 +2237,7 @@ function tageHTML(){if(KID)return"";
   return P.map(([p,n])=>{const tage=[];for(let i=0;i<7;i++)tage.push(addDays(today,-i));
     return `<details class="tage" open><summary>📅 Was hat ${esc(n)} gemacht? <span class="meta">(letzte 7 Tage)</span></summary>${tage.map(d=>tag(p,d)).join("")}</details>`}).join("")}
 function abzugHTML(){
-  if(KID){const ab=abzugCfg()[KID],sa=spielAbzugCfg()[KID];return (ab?`<p class="hint" style="margin:6px 0 0">😴 Achtung: An jedem Tag ohne erledigte Aufgabe gibt es <b>1 ⭐ Abzug</b>.</p>`:"")+(pflichtAbzugCfg()[KID]?`<p class="hint" style="margin:6px 0 0">📌 Erledige jeden Tag deine Pflicht-Aufgaben. <b>Für jede, die offen bleibt, gibt es 1 ⭐ Abzug.</b></p>`:"")+(sa?`<p class="hint" style="margin:6px 0 0">🎮 Mach jeden Tag <b>Mathe und Deutsch</b> (mindestens 9 von 10 richtig), sonst gibt es <b>${SPIEL_ABZUG} ⭐ Abzug</b>. Heute: Mathe ${spielGemacht(KID,today,"mathe")?"✅":"⬜"} · Deutsch ${spielGemacht(KID,today,"deutsch")?"✅":"⬜"}</p>`:"")}
+  if(KID){const ab=abzugCfg()[KID],sa=spielAbzugCfg()[KID];return (ab?`<p class="hint" style="margin:6px 0 0">😴 Achtung: An jedem Tag ohne erledigte Aufgabe gibt es <b>1 ⭐ Abzug</b>.</p>`:"")+(pflichtAbzugCfg()[KID]?`<p class="hint" style="margin:6px 0 0">📌 Erledige jeden Tag deine Pflicht-Aufgaben. <b>Schaffst du alle, gibt es ${PFLICHT_BONUS} ⭐ Bonus!</b> Für jede, die offen bleibt, gibt es 1 ⭐ Abzug.${(()=>{const x=pflichtStand(KID,today);return x.n?` <br>Heute: <b>${x.fertig}/${x.n}</b> ${x.alle?"✅ geschafft!":"📌"}`:""})()}</p>`:"")+(sa?`<p class="hint" style="margin:6px 0 0">🎮 Mach jeden Tag <b>Mathe und Deutsch</b> (mindestens 9 von 10 richtig), sonst gibt es <b>${SPIEL_ABZUG} ⭐ Abzug</b>. Heute: Mathe ${spielGemacht(KID,today,"mathe")?"✅":"⬜"} · Deutsch ${spielGemacht(KID,today,"deutsch")?"✅":"⬜"}</p>`:"")}
   if(READONLY)return "";
   const P=persons().filter(([k])=>tasks.some(t=>t.person===k));if(!P.length)return "";
   return `<h3 class="sec">😴 Abzug fürs Nichtstun</h3><p class="hint">Für jeden Tag ohne erledigte Aufgabe (auch kein Lernspiel) wird 1 ⭐ abgezogen, aber nie unter 0. Tage ${UMG_TXT()} zählen nicht.</p>
@@ -2324,6 +2327,11 @@ async function runBonus(force){
         const cfg={...bonusCfg()};if(!cfg[j[0]])cfg[j[0]]=today;await store.conf({fotoSetup:true,bonus:cfg});FAMCONF.fotoSetup=true;FAMCONF.bonus=cfg}}
     if(FAMCONF&&FAMCONF.hilfen===undefined&&PREM.gruender&&ROLE==="schreiben"){const j=persons().find(([k,n])=>k==="john"||/^john$/i.test(n));if(j){const h={[j[0]]:{lesen:true,fokus:true}};await store.conf({hilfen:h});FAMCONF.hilfen=h}}
     const neu=new Set(),msgs=[];
+    /* 📌 Alle Pflichten des Tages erledigt (und bestätigt) = 3 ⭐ Bonus */
+    for(const [p] of persons()){const ab=PFB_AB>addDays(today,-7)?PFB_AB:addDays(today,-7);
+      for(let d=ab;d<=today;d=addDays(d,1)){const id=`pflichtbonus-${p}-${d}`;if(taskLogs.some(l=>l.id===id))continue;const st=pflichtStand(p,d);
+        if(!st.alle||!st.n||!st.bestaetigt)continue;if(istWeg(p,d)||manuellAus(p,d))continue;
+        await store.set(id,{typ:"erledigt",aufgabe:"bonus",person:p,sterne:PFLICHT_BONUS,datum:d,titel:"📌 Alle Pflichten erledigt"});msgs.push(`📌 ${PNAME[p]}: alle Pflichten +${PFLICHT_BONUS} ⭐`)}}
     for(const [p,ab] of Object.entries(bonusCfg())){if(!ab||!PNAME[p])continue;const start=ab>addDays(today,-14)?ab:addDays(today,-14);
       for(let d=start;d<=today;d=addDays(d,1)){if(!perfekterTag(p,d))continue;const pid=`perfekt-${p}-${d}`;
         if(!taskLogs.some(l=>l.id===pid)){await store.set(pid,{typ:"erledigt",aufgabe:"bonus",person:p,sterne:capSterne(p,d,"sonder",3),datum:d,titel:"🏆 Perfekter Tag"});msgs.push(`🏆 ${PNAME[p]}: perfekter Tag +3 ⭐`)}
@@ -3653,9 +3661,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.40";const APP_BUILD=193;
+const APP_VER="V1.41";const APP_BUILD=194;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190,"1.38":191,"1.39":192,"1.40":193};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190,"1.38":191,"1.39":192,"1.40":193,"1.41":194};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -5702,6 +5710,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-17j",d:"2026-12-17",t:"📌 Bonus für alle Pflichten",items:["Sind an einem Tag alle Pflicht-Aufgaben erledigt und bestätigt, gibt es 3 ⭐ Bonus.","Das Kind sieht in seinem Bereich, wie viele Pflichten heute schon geschafft sind (z. B. 2/4)."]},
   {v:"2026-12-17i",d:"2026-12-17",t:"⬆️ Stern für jede neue Stufe",items:["Steigt das Kind in einem Lernspiel eine Stufe auf, gibt es 1 ⭐ extra – jede Stufe nur einmal.","Beim Abstieg gibt es keine Sterne."]},
   {v:"2026-12-17h",d:"2026-12-17",t:"⏱️ Notfall-Sperre 15 Minuten",items:["Die Notfall-Sperre hebt sich nach 15 Minuten automatisch auf, wenn sie nicht vorher freigegeben wird."]},
   {v:"2026-12-17g",d:"2026-12-17",t:"🚨 Notfall-Sperre",items:["Der Sperr-Knopf heißt jetzt „🚨 Notfall-Sperre“. Auf dem Kinder-Handy wird nur noch ruhig vorgelesen: „Die App ist jetzt gesperrt, damit du dich wieder beruhigen kannst.“"]},
