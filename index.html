@@ -325,6 +325,7 @@ button,a,.btn,input,select,label{touch-action:manipulation}
 .truhestern{position:absolute;top:-30px;left:calc(50% - 12px + (var(--i) - 2) * 26px);font-size:24px;animation:trFall 1.4s ease-in calc(var(--i) * .18s) both}
 @keyframes trFall{0%{transform:translateY(0);opacity:0}20%{opacity:1}100%{transform:translateY(110px) scale(.4);opacity:0}}@keyframes trHupf{50%{transform:translateY(-8px) scale(1.06)}}
 @media (prefers-reduced-motion:reduce){.truhebox,.truhestern{animation:none}.truhestern{display:none}}
+.klbild{font-size:30px;letter-spacing:2px;line-height:1.3;text-align:center;word-break:break-word}
 .spkl{font-weight:800;opacity:1;color:var(--star)}
 .spopts{display:grid;gap:10px}.spopts button{font-size:1.3rem;padding:14px 8px}.spfb{text-align:center;min-height:3em;margin-top:10px}
 #spLim{font:inherit;padding:2px 6px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:inherit}
@@ -1920,7 +1921,7 @@ function speak(txt,fertig,tempo){
   const gen=++_spGen;if(fertig)setTimeout(done,Math.min(30000,Math.max(3000,noEmo(txt).length*95+2000))); // Sicherheitsnetz, falls das Handy kein Ende meldet
   if(!ttsVoice)pickVoice();
   const go=()=>{_utts=[];try{speechSynthesis.resume()}catch(e){}
-    for(const p of parts){const u=new SpeechSynthesisUtterance(p);u.lang="de-DE";if(ttsVoice)u.voice=ttsVoice;u.rate=tempo||.95;u.pitch=1.05;u.volume=1;
+    for(const p of parts){const u=new SpeechSynthesisUtterance(p);u.lang="de-DE";if(ttsVoice)u.voice=ttsVoice;u.rate=tempo||.85;u.pitch=1.05;u.volume=1;
       u.onerror=e=>{const er=e&&e.error||"";if(er&&er!=="interrupted"&&er!=="canceled")toast(er==="not-allowed"?"🔇 Bitte einmal auf „🔊 Frage vorlesen“ tippen":"🔇 Vorlesen klappt gerade nicht ("+er+")")};
       _utts.push(u);speechSynthesis.speak(u)}
     if(fertig&&_utts.length){const last=_utts[_utts.length-1],oe=last.onerror;last.onend=()=>{if(gen===_spGen)setTimeout(done,250)};last.onerror=e=>{oe&&oe(e);done()}}};
@@ -2873,18 +2874,70 @@ const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const mischen=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 /* Schwierigkeit: 20 feine Stufen. 1–10 = Klasse 2, 11–20 = Klasse 3.
    An 3 verschiedenen Tagen mind. 9/10 auf derselben Stufe = 1 Stufe schwerer. Bei 5 oder weniger richtig 1 Stufe leichter. */
-const STUFE_MAX=20,STUFE_TAGE=3,SPIEL_MIN=9;
+const STUFE_MAX=20,STUFE_MIN=-8,STUFE_TAGE=3,SPIEL_MIN=9;
 /* Fortschritt: An wie vielen verschiedenen Tagen wurde diese Stufe schon mit mind. 9 richtigen geschafft? (aus dem Verlauf, gilt auf allen Geräten) */
 function stufeTage(p,sp,stf,plusHeute){const T=new Set(taskLogs.filter(l=>l.person===p&&l.aufgabe==="spiel-"+sp&&!l.abgelehnt&&+l.stufe===stf&&(+l.richtig||0)>=SPIEL_MIN).map(l=>l.datum));
   try{const L=JSON.parse(localStorage.getItem(`fk-stufetage-${sp}-${p}`)||"{}");if(+L.s===stf)(L.t||[]).forEach(d=>T.add(d))}catch(e){}
   if(plusHeute)T.add(today);return T}
 function stufeTagMerken(p,sp,stf){try{const k=`fk-stufetage-${sp}-${p}`,L=JSON.parse(localStorage.getItem(k)||"{}"),t=+L.s===stf?(L.t||[]):[];if(!t.includes(today))t.push(today);localStorage.setItem(k,JSON.stringify({s:stf,t:t.slice(-10)}))}catch(e){}}
-function spielStufe(p,sp){try{let v=+localStorage.getItem(`fk-stufe-${sp}-${p}`);if(!v){const o=+localStorage.getItem(`fk-lvl-${sp}-${p}`)||1;v=o>=3?9:o===2?5:1}return Math.min(STUFE_MAX,Math.max(1,v))}catch(e){return 1}}
-function setSpielStufe(p,sp,v){try{localStorage.setItem(`fk-stufe-${sp}-${p}`,String(Math.min(STUFE_MAX,Math.max(1,v))))}catch(e){}}
-const stufeLvl=v=>v<=4?1:v<=12?2:3,stufeKlasse=v=>v<=10?2:3;
+function spielStufe(p,sp){try{const raw=localStorage.getItem(`fk-stufe-${sp}-${p}`);let v=raw===null?NaN:+raw;if(isNaN(v)){const o=+localStorage.getItem(`fk-lvl-${sp}-${p}`)||1;v=o>=3?9:o===2?5:1}return Math.min(STUFE_MAX,Math.max(STUFE_MIN,v))}catch(e){return 1}}
+function setSpielStufe(p,sp,v){try{localStorage.setItem(`fk-stufe-${sp}-${p}`,String(Math.min(STUFE_MAX,Math.max(STUFE_MIN,v))))}catch(e){}}
+const stufeLvl=v=>v<=4?1:v<=12?2:3,stufeKlasse=v=>v>=11?3:v>=1?2:v>=-2?1:v>=-5?0:-1;
+/* Klassen: Kindergarten = Stufe −8…−6, Vorschule = −5…−3, Klasse 1 = −2…0, Klasse 2 = 1…10, Klasse 3 = 11…20 */
+const klasseTxt=v=>{const k=stufeKlasse(v);return k>=1?`Klasse ${k}`:k===0?"Vorschule":"Kindergarten"};
+const stufeTxt=v=>v>=1?v:v>=-2?v+3:v>=-5?v+6:v+9;
+const klasseOben=k=>k>=3?STUFE_MAX:k===2?10:k===1?0:k===0?-3:-6;
+function klassenFehl(p,sp,stf,ok){const key=`fk-klfehl-${sp}-${p}`,k=stufeKlasse(stf);let F={};try{F=JSON.parse(localStorage.getItem(key)||"{}")}catch(e){}
+  if(ok){try{localStorage.removeItem(key)}catch(e){}return 0}
+  if(F.k!==k)F={k,n:0,t:[]};F.n++;if(!F.t.includes(today))F.t.push(today);
+  try{localStorage.setItem(key,JSON.stringify(F))}catch(e){}
+  if(F.n>=3&&F.t.length>=2&&k>-1){try{localStorage.removeItem(key)}catch(e){}return klasseOben(k-1)}return 0}
 function spielLvl(p,sp){return stufeLvl(spielStufe(p,sp))}
 const ausPool=(T,v)=>{const frei=T.filter(t=>t[0]<=v),neu=frei.filter(t=>t[0]>=v-2),pool=Math.random()<.6&&neu.length?neu:frei;return pool[rnd(0,pool.length-1)][1]};
+/* ---------- Leichte Stufen: Kindergarten, Vorschule, Klasse 1 (alles mit Bildern und Vorlesen) ---------- */
+const KL_DINGE=[["🍎","Äpfel"],["⭐","Sterne"],["🐟","Fische"],["🚗","Autos"],["🎈","Luftballons"],["🐞","Marienkäfer"],["🍓","Erdbeeren"],["⚽","Bälle"]];
+const zahlWort=n=>["null","eins","zwei","drei","vier","fünf","sechs","sieben","acht","neun","zehn","elf","zwölf","dreizehn","vierzehn","fünfzehn","sechzehn","siebzehn","achtzehn","neunzehn","zwanzig"][n]||String(n);
+const bildReihe=(e,n)=>`<div class="spbild klbild">${Array(n).fill(e).join(" ")}</div>`;
+function kleinMathe(v){const [e,nm]=KL_DINGE[rnd(0,KL_DINGE.length-1)],r=Math.random();
+  if(v<=-6){const max=v===-8?5:v===-7?7:10;
+    if(r<.6){const n=rnd(1,max);return {q:`Wie viele ${nm} siehst du?`,html:bildReihe(e,n),a:String(n),typ:"zahl",say:`Zähle genau. Wie viele ${nm} siehst du?`}}
+    if(r<.85){const n=rnd(1,max-1);return {q:`Welche Zahl kommt nach ${n}?`,html:`<div class="spwort">${n}  ➜  ?</div>`,a:String(n+1),typ:"zahl",say:`Welche Zahl kommt nach der ${zahlWort(n)}?`}}
+    const x=rnd(1,4),y=x+rnd(1,3),li=Math.random()<.5;return {q:"Wo sind mehr?",html:`<div class="spbild klbild">${li?Array(y).fill(e).join(" "):Array(x).fill(e).join(" ")}</div><div class="spbild klbild">${li?Array(x).fill(e).join(" "):Array(y).fill(e).join(" ")}</div>`,opts:["oben","unten"],a:li?"oben":"unten",typ:"wahl",say:"Wo sind mehr? Oben, oder unten?"}}
+  if(v<=-3){const max=v===-5?5:v===-4?8:10;
+    if(r<.3){const n=rnd(3,max+5>20?20:max+5);return {q:`Wie viele ${nm} siehst du?`,html:bildReihe(e,n),a:String(n),typ:"zahl",say:`Zähle genau. Wie viele ${nm} siehst du?`}}
+    if(r<.65){const x=rnd(1,max-1),y=rnd(1,max-x);return {q:`${x} + ${y} = ?`,html:`<div class="spbild klbild">${Array(x).fill(e).join(" ")}  ➕  ${Array(y).fill(e).join(" ")}</div>`,a:String(x+y),typ:"zahl",say:`${zahlWort(x)} plus ${zahlWort(y)}. Wie viele sind das zusammen?`}}
+    if(r<.85){const x=rnd(2,max),y=rnd(1,x-1);return {q:`${x} − ${y} = ?`,html:`<div class="spbild klbild">${Array(x-y).fill(e).join(" ")} ${Array(y).fill("❌").join(" ")}</div>`,a:String(x-y),typ:"zahl",say:`Es sind ${zahlWort(x)} ${nm}. ${zahlWort(y)} ${y===1?"ist":"sind"} weg. Wie viele sind noch da?`}}
+    const n=rnd(2,max+5);return {q:`Welche Zahl kommt vor ${n}?`,html:`<div class="spwort">?  ➜  ${n}</div>`,a:String(n-1),typ:"zahl",say:`Welche Zahl kommt vor der ${zahlWort(n)}?`}}
+  // Klasse 1
+  const max=v===-2?10:v===-1?15:20;
+  if(r<.35){const x=rnd(1,Math.min(9,max-1)),y=rnd(1,Math.min(9,max-x));return {q:`${x} + ${y}`,a:String(x+y),typ:"zahl",say:`${zahlWort(x)} plus ${zahlWort(y)}.`}}
+  if(r<.65){const x=rnd(3,max),y=rnd(1,Math.min(9,x-1));return {q:`${x} − ${y}`,a:String(x-y),typ:"zahl",say:`${zahlWort(x)} minus ${zahlWort(y)}.`}}
+  if(r<.8){const x=rnd(1,9);return {q:`${x} + ? = 10`,a:String(10-x),typ:"zahl",say:`${zahlWort(x)} plus wie viel ist zehn?`}}
+  if(r<.9){const x=rnd(1,max>10?10:5);return {q:`${x} + ${x}`,a:String(2*x),typ:"zahl",say:`Das Doppelte: ${zahlWort(x)} plus ${zahlWort(x)}.`}}
+  const n=rnd(2,max-1);return {q:`Nachbarzahlen: ? – ${n} – ?  Welche Zahl kommt danach?`,a:String(n+1),typ:"zahl",say:`Welche Zahl kommt nach der ${zahlWort(n)}?`}}
+const KL_WORT=[["Hund","🐕"],["Haus","🏠"],["Ball","⚽"],["Baum","🌳"],["Auto","🚗"],["Mond","🌙"],["Fisch","🐟"],["Maus","🐭"],["Sonne","☀️"],["Katze","🐈"],["Apfel","🍎"],["Eis","🍦"],["Igel","🦔"],["Rose","🌹"],["Nase","👃"],["Buch","📖"],["Uhr","⏰"],["Bus","🚌"],["Ente","🦆"],["Tomate","🍅"],["Banane","🍌"],["Lampe","💡"],["Zug","🚂"],["Pilz","🍄"]];
+const KL_REIM=[["Maus","Haus","Hund"],["Baum","Traum","Ball"],["Hose","Rose","Hut"],["Kuchen","suchen","Katze"],["Hand","Sand","Mond"],["Tisch","Fisch","Topf"],["Nase","Hase","Nest"],["Bein","Stein","Baum"]];
+const KL_SILBE=[["Ball",1],["Hund",1],["Haus",1],["Auto",2],["Sonne",2],["Katze",2],["Lampe",2],["Banane",3],["Tomate",3],["Telefon",3],["Schokolade",4],["Krokodil",3],["Elefant",3],["Ente",2]];
+function kleinDeutsch(v){const r=Math.random(),zuf=a=>a[rnd(0,a.length-1)],mix=mischen;
+  const anlaut=()=>{const [w,e]=zuf(KL_WORT),a=w[0].toUpperCase(),and=mix([...new Set(KL_WORT.map(x=>x[0][0].toUpperCase()).filter(x=>x!==a))]).slice(0,2),op=mix([a,...and]);
+    return {q:"Mit welchem Buchstaben fängt das Wort an?",html:`<div class="spbild">${e}</div>`,opts:op,a,typ:"wahl",say:`Hör genau hin: ${w}. Mit welchem Laut fängt ${w} an?`}};
+  if(v<=-6){
+    if(r<.5){const [w,e]=zuf(KL_WORT),and=mix(KL_WORT.filter(x=>x[0]!==w)).slice(0,v===-8?1:2).map(x=>x[1]),op=mix([e,...and]);
+      return {q:"Welches Bild passt zu dem Wort?",html:"",opts:op,a:e,typ:"wahl",say:`Hör gut zu. Das Wort heißt: ${w}. Tippe auf das passende Bild.`}}
+    const [w,a,f]=zuf(KL_REIM),bild=x=>(KL_WORT.find(y=>y[0]===x)||[x,""])[1],op=mix([a,f]);
+    return {q:`Was reimt sich auf „${w}“?`,opts:op,a,typ:"wahl",say:`Was reimt sich auf ${w}? ${op[0]}, oder ${op[1]}?`}}
+  if(v<=-3){
+    if(r<.4)return anlaut();
+    if(r<.7){const [w,n]=zuf(KL_SILBE);return {q:`Wie viele Silben hat „${w}“? Klatsch mit!`,a:String(n),typ:"zahl",say:`Klatsch mit und zähle die Silben. Das Wort heißt: ${w}.`}}
+    const [w,a,f]=zuf(KL_REIM),op=mix([a,f]);return {q:`Was reimt sich auf „${w}“?`,opts:op,a,typ:"wahl",say:`Was reimt sich auf ${w}? ${op[0]}, oder ${op[1]}?`}}
+  // Klasse 1
+  if(r<.25)return anlaut();
+  if(r<.6){const [w,e]=zuf(KL_WORT.filter(x=>x[0].length<=(v===-2?4:6))),op=mix([w,...mix(KL_WORT.filter(x=>x[0]!==w&&x[0].length<=6)).slice(0,2).map(x=>x[0])]);
+    return {q:"Welches Wort hörst du? Lies und tippe es an.",html:`<div class="spbild">${e}</div>`,opts:op,a:w,typ:"wahl",say:`Das Wort heißt: ${w}. Welches Wort ist das? Lies genau.`}}
+  if(r<.8){const [w,n]=zuf(KL_SILBE);return {q:`Wie viele Silben hat „${w}“?`,a:String(n),typ:"zahl",say:`Wie viele Silben hat das Wort ${w}? Klatsch mit.`}}
+  return deutschAufgabe(2)}
 function matheAufgabe(v){
+  if(v<1)return kleinMathe(v);
   const art=ausPool([[1,"p20o"],[1,"m20o"],[2,"p20"],[2,"m20"],[3,"mal1"],[4,"zehner"],[5,"p100o"],[5,"m100o"],[6,"mal2"],[7,"p100"],[7,"m100"],[8,"mal"],[9,"geteilt"],[10,"luecke"],[10,"doppel"],
     [11,"p200"],[12,"hunderter"],[13,"p1000o"],[13,"m1000o"],[14,"luecke1000"],[15,"p1000"],[15,"m1000"],[16,"malzehner"],[17,"geteiltzehner"],[18,"punkt"],[19,"drei"],[20,"klammer"]],v);
   let q,a;const pm=(x,y)=>{q=`${x} + ${y}`;a=x+y},mm=(x,y)=>{q=`${x} − ${y}`;a=x-y};
@@ -2929,6 +2982,7 @@ const DE_ZUS=[["Haus","Tür"],["Fuß","Ball"],["Zahn","Bürste"],["Apfel","Baum"
 const DE_BILD=[["Hund","🐕"],["Haus","🏠"],["Ball","⚽"],["Baum","🌳"],["Auto","🚗"],["Mond","🌙"],["Fisch","🐟"],["Maus","🐭"],["Buch","📖"],["Uhr","⏰"],["Bus","🚌"],["Eis","🍦"],["Igel","🦔"],["Hose","👖"],["Rose","🌹"],["Nase","👃"],["Sonne","☀️"],["Katze","🐈"],["Apfel","🍎"],["Brot","🍞"],["Zug","🚆"],["Kuchen","🍰"],["Banane","🍌"],["Blume","🌸"],["Stern","⭐"],["Schuh","👟"],["Fuchs","🦊"],["Pferd","🐴"],["Vogel","🐦"],["Tisch","🍽️"],["Schiff","🚢"],["Zahn","🦷"],["Pilz","🍄"],["Hexe","🧙"],["Zebra","🦓"],["Biene","🐝"],["Kerze","🕯️"],["Brille","👓"],["Spiegel","🪞"],["Fahrrad","🚲"]];
 const deWortWahl=v=>{const L=DE_BILD.filter(([w])=>v<=4?w.length<=4:v<=9?w.length<=6:true);return L[rnd(0,L.length-1)]};
 function deutschAufgabe(v){
+  if(v<1)return kleinDeutsch(v);
   const art=ausPool([[1,"recht"],[2,"luecke"],[2,"wortart"],[3,"artikel"],[4,"schreib"],[5,"mehrzahl"],[6,"gegenteil"],[7,"abc"],[8,"recht2"],[9,"satz"],[11,"recht3"],[12,"zeit"],[13,"zusammen"],[15,"perfekt"]],v);
   const zuf=a=>a[rnd(0,a.length-1)];
   const oder=L=>L.length?L.slice(0,-1).join(", ")+(L.length>1?", oder ":"")+L[L.length-1]+".":"";
@@ -3162,19 +3216,19 @@ function spielRunde(sp,p){
   document.addEventListener("visibilitychange",sichtWechsel);window.addEventListener("blur",sichtAus);window.addEventListener("focus",sichtAn);
   const sichtEnde=()=>{spielFrei();document.removeEventListener("visibilitychange",sichtWechsel);window.removeEventListener("blur",sichtAus);window.removeEventListener("focus",sichtAn)};
   const vorlesen=(sp==="deutsch"||lese)&&TTS_OK,autoV=vorlesen&&(()=>{try{return localStorage.getItem("fk-spiel-tts")!=="0"}catch(e){return true}})();
-  const sagFrage=(start)=>{const A=G.auf,kl=`Klasse ${stufeKlasse(stf)}. `,ab=Date.now(),warAktiv=!G.warte&&!start,tok=G.sagTok=(G.sagTok||0)+1,warStart=start||G.ersteLese;if(start)G.ersteLese=true;if(!start)G.warte=true;
+  const sagFrage=(start)=>{const A=G.auf,kl=`${klasseTxt(stf)}. `,ab=Date.now(),warAktiv=!G.warte&&!start,tok=G.sagTok=(G.sagTok||0)+1,warStart=start||G.ersteLese;if(start)G.ersteLese=true;if(!start)G.warte=true;
     const los=()=>{if(G.auf!==A||busy||G.sagTok!==tok)return;G.ersteLese=false;if(warAktiv)G.t0+=Date.now()-ab;else if(warStart)G.t0=Date.now();G.warte=false};
-    const tempo=G.langsam?.68:(sp==="deutsch"||lese?.82:.92);G.langsam=false;
+    const tempo=G.langsam?.58:(stf<1?.7:sp==="deutsch"||lese?.72:.8);G.langsam=false;
     if(A.say){speak((start?kl:"")+A.say,los,tempo);return}if(A.sag){let t=A.sag;if(sp==="deutsch"&&lese&&A.opts&&A.opts.length===2&&/richtig geschrieben/.test(A.q))t+=` Das Wort heißt: ${A.a}.`;speak((start?kl:"")+t,los,tempo);return}let q=A.q;if(sp==="mathe")q=q.replace(/·/g," mal ").replace(/:/g," geteilt durch ").replace(/−/g," minus ").replace(/\+/g," plus ").replace(/\?/g," wie viel ").replace(/=/g," ist ");
     q=q.replace(/[„“"]/g,"").replace(/…/g,", ").replace(/\s[–-]\s/g,". ").replace(/[()]/g,", ");
     speak((start?kl:"")+q,los,tempo)};
-  const neu=()=>{G.auf=({mathe:matheAufgabe,deutsch:deutschAufgabe,uhr:uhrAufgabe,geld:geldAufgabe})[sp](sp==="mathe"||sp==="deutsch"?stf:lvl);G.eing="";const vor=autoV||G.auf.typ==="text";G.t0=Date.now();G.warte=vor;G.hid=0;G.hidAb=document.hidden?Date.now():0;G.keys=[];G.del=0;G.paste=0;draw();if(vor)sagFrage(true);
+  const neu=()=>{G.auf=({mathe:matheAufgabe,deutsch:deutschAufgabe,uhr:uhrAufgabe,geld:geldAufgabe})[sp](sp==="mathe"||sp==="deutsch"?stf:lvl);G.eing="";const vor=autoV||G.auf.typ==="text"||(stf<1&&TTS_OK);G.t0=Date.now();G.warte=vor;G.hid=0;G.hidAb=document.hidden?Date.now():0;G.keys=[];G.del=0;G.paste=0;draw();if(vor)sagFrage(true);
     clearInterval(G.tim);G.tim=setInterval(()=>{const bar=document.getElementById("spBar");if(!bar){clearInterval(G.tim);return}
       if(G.warte){bar.style.width="100%";bar.style.background="#7cc4ff";return}
       const Z=G.auf.zeit||G.zeit,rest=Math.min(Z,Math.max(0,Z-(Date.now()-G.t0)/1000));bar.style.width=(rest/Z*100)+"%";bar.style.background=rest<4?"#ff6b6b":rest<8?"#ffd166":"#5fd38d";
       if(rest<=0)antwort(null)},100)};
   const draw=()=>{const A=G.auf;
-    sheet(SPIELE[sp].n,`<div class="spiel"><div class="sphead"><span>Aufgabe ${G.i+1} von ${N}</span><span>✅ ${G.ok}</span><span class="spkl">🎓 Klasse ${stufeKlasse(stf)} · Stufe ${stf}</span></div>
+    sheet(SPIELE[sp].n,`<div class="spiel"><div class="sphead"><span>Aufgabe ${G.i+1} von ${N}</span><span>✅ ${G.ok}</span><span class="spkl">🎓 ${klasseTxt(stf)} · Stufe ${stufeTxt(stf)}</span></div>
       <div class="pbar"><i id="spBar" style="width:100%"></i></div>
       <div class="spq${A.html?" klein":""}">${esc(A.q)}</div>${A.html||""}
       ${vorlesen||(A.say&&TTS_OK)?`<div class="sptts"><button id="spSay">🔊 ${A.say?"Nochmal hören":"Frage vorlesen"}</button><button id="spSlow" aria-label="Langsam vorlesen">🐢 Langsam</button><label><input type="checkbox" id="spAuto" ${autoV?"checked":""}> automatisch</label></div>`:""}
@@ -3202,7 +3256,8 @@ function spielRunde(sp,p){
   const ende=()=>{sichtEnde();
     const HS=p?hilfeScore(sp,stf,G.log,p):null;
     let st=G.ok>=ZWEI?2:G.ok>=EIN?1:0,info="";
-    if(p){if(G.ok>=EIN){const tage=stufeTage(p,sp,stf,true);stufeTagMerken(p,sp,stf);G.tageOk=tage.size;G.neuS=tage.size>=STUFE_TAGE?stf+1:stf}else G.neuS=G.ok<=5?stf-1:stf;G.neuS=Math.min(STUFE_MAX,Math.max(1,G.neuS));setSpielStufe(p,sp,G.neuS);
+    if(p){if(G.ok>=EIN){const tage=stufeTage(p,sp,stf,true);stufeTagMerken(p,sp,stf);G.tageOk=tage.size;G.neuS=tage.size>=STUFE_TAGE?stf+1:stf}else{G.neuS=G.ok<=5?stf-1:stf;const runter=klassenFehl(p,sp,stf,false);if(runter&&runter<G.neuS){G.neuS=runter;G.klRunter=true}}
+      if(G.ok>=EIN)klassenFehl(p,sp,stf,true);G.neuS=Math.min(STUFE_MAX,Math.max(STUFE_MIN,G.neuS));setSpielStufe(p,sp,G.neuS);
       const frei=Math.max(0,spielLimit()-spielHeute(p));if(st>frei){info=frei?`Heute gibt es nur noch ${frei} ⭐ aus Spielen.`:"Das Tageslimit für Spiele-Sterne ist erreicht. Morgen geht es weiter!";st=frei}}
     else st=0;
     if(p&&st>0){const c=capSterne(p,today,"sonder",st);if(c<st){info=c?`Heute gibt es nur noch ${c} ⭐ Extra-Sterne.`:"Das Tageslimit für Extra-Sterne ist erreicht. Morgen geht es weiter!";st=c}}
@@ -3214,7 +3269,7 @@ function spielRunde(sp,p){
     sheet(SPIELE[sp].n,`<div class="spiel" style="text-align:center"><div style="font-size:52px">${G.ok>=EIN?"🌟":"🙂"}</div>
       <h3 style="margin:4px 0">${G.ok} von ${N} richtig</h3><p>${msg}</p>
       ${st?`<p><b style="color:var(--star)">+${st} ⭐</b>${KID?" · sobald "+ELT()+" bestätigt haben":""}</p>`:""}${info?`<p class="hint">${info}</p>`:""}${geldPlus?`<p><b style="color:#3fb950">💶 +5 Cent gesammelt!</b> Diesen Monat schon ${ctEuro(geldSpielMonat(p)+5)}. Am ${fmt(monatsEnde(today.slice(0,7)))} darfst du entscheiden: sparen oder bar auszahlen.</p>`:p&&sp==="geld"&&G.ok>=EIN?`<p class="hint">💶 Bei 10 von 10 richtig gibt es 5 Cent fürs Sparkonto.</p>`:""}
-      ${p&&G.neuS>stf?`<p class="hint">⬆️ ${STUFE_TAGE} Tage geschafft! Ab jetzt wird es ein bisschen schwerer (Stufe ${G.neuS}${stufeKlasse(G.neuS)>stufeKlasse(stf)?", jetzt Klasse 3!":""}).</p>`:p&&G.neuS<stf?`<p class="hint">Nächstes Mal wird es etwas leichter.</p>`:p&&G.ok>=EIN&&G.tageOk?`<p class="hint">📈 Stufe ${stf}: ${"🟩".repeat(G.tageOk)}${"⬜".repeat(Math.max(0,STUFE_TAGE-G.tageOk))} – noch ${STUFE_TAGE-G.tageOk} ${STUFE_TAGE-G.tageOk===1?"Tag":"Tage"} mit ${SPIEL_MIN} richtigen, dann wird es schwerer.</p>`:""}</div>
+      ${p&&G.neuS>stf?`<p class="hint">⬆️ ${STUFE_TAGE} Tage geschafft! Ab jetzt wird es ein bisschen schwerer (${stufeKlasse(G.neuS)>stufeKlasse(stf)?`jetzt ${klasseTxt(G.neuS)}!`:`Stufe ${stufeTxt(G.neuS)}`}).</p>`:p&&G.neuS<stf?`<p class="hint">${G.klRunter?`💪 Wir üben erst mal mit leichteren Aufgaben weiter: ${klasseTxt(G.neuS)}. Wenn das gut klappt, geht es wieder hoch!`:"Nächstes Mal wird es etwas leichter."}</p>`:p&&G.ok>=EIN&&G.tageOk?`<p class="hint">📈 ${klasseTxt(stf)}, Stufe ${stufeTxt(stf)}: ${"🟩".repeat(G.tageOk)}${"⬜".repeat(Math.max(0,STUFE_TAGE-G.tageOk))} – noch ${STUFE_TAGE-G.tageOk} ${STUFE_TAGE-G.tageOk===1?"Tag":"Tage"} mit ${SPIEL_MIN} richtigen, dann wird es schwerer.</p>`:""}</div>
       <details class="loesungen" ${G.ok<N?"open":""}><summary>📋 Lösungen ansehen${G.ok<N?` · ${N-G.ok} ${N-G.ok===1?"Fehler":"Fehler"}`:""}</summary>
         ${G.log.map((x,i)=>`<div class="lsg ${x.ok?"ok":"no"}"><span class="lnr">${x.ok?"✅":"❌"}</span><div><b>${i+1}. ${esc(x.q)}</b>${x.opts&&x.opts.length===2?`<br><span class="meta">${x.opts.map(esc).join(" oder ")}</span>`:""}
           <br>${x.ok?`Deine Antwort: <b>${esc(x.a)}</b>`:`${x.v===null?"⏰ Keine Antwort":`Deine Antwort: <b class="lfal">${esc(x.v)}</b>`} · Richtig: <b class="lgut">${esc(x.a)}</b>`}</div></div>`).join("")}
@@ -3496,9 +3551,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.29";const APP_BUILD=182;
+const APP_VER="V1.30";const APP_BUILD=183;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -5542,6 +5597,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-17a",d:"2026-12-17",t:"🎓 Runter bis Kindergarten & langsamer vorlesen",items:["Klappt eine Klassenstufe nicht (3 Runden unter 9 richtigen an mindestens 2 Tagen), geht es automatisch eine Klasse runter: Klasse 3 → Klasse 2 → Klasse 1 → Vorschule → Kindergarten.","Neue leichte Aufgaben mit Bildern: Zählen, Plus/Minus mit Bildern, Anlaute, Reime, Silben klatschen, Wort zum Bild finden. Alles wird automatisch vorgelesen.","Wer es wieder schafft, steigt wie gewohnt nach 3 guten Tagen auf.","Alles wird jetzt spürbar langsamer vorgelesen."]},
   {v:"2026-12-16e",d:"2026-12-16",t:"🏴‍☠️ Schatztruhe",items:["Ab Sonntag, 20.12., wandert jeden Sonntag automatisch die Hälfte der Sterne, die älter als 7 Tage sind, in die Schatztruhe.","Truhen-Sterne sind sicher: Abzüge kommen nie an die Truhe ran.","Jeden Monat gibt es 10 % Zinsen auf die Truhe.","Truhen-Sterne können für große Belohnungen ab 100 ⭐ benutzt werden – sie werden dann automatisch zuerst genommen.","Das Kind sieht Kontostand und Truhe nebeneinander und bekommt beim Einzahlen eine kleine Animation mit Vorlesen."]},
   {v:"2026-12-16d",d:"2026-12-16",t:"🎮 9 von 10 & mitwachsende Stufen",items:["Für einen Stern in Mathe, Deutsch, Uhr und Geld braucht man jetzt mindestens 9 von 10 richtigen.","Die Stufe wird schwerer, wenn an 3 verschiedenen Tagen mindestens 9 richtig waren. Nach jeder Runde zeigen 🟩⬜⬜, wie viele Tage noch fehlen.","Bei 5 oder weniger richtigen wird es wie bisher wieder etwas leichter."]},
   {v:"2026-12-16c",d:"2026-12-16",t:"📌 Pflichten: −½ ⭐ wenn nicht 100 %",items:["Beim Bestätigen einer Pflicht-Aufgabe gibt es jetzt den Knopf ⚠️ −½: Wurde sie nicht 100 % richtig oder nur nach Aufforderung/Erinnerung erledigt, wird jedes Mal ½ Stern abgezogen.","Das Kind sieht den Abzug mit Grund im Abzugs-Fenster. Wird das Abhaken zurückgenommen, verschwindet auch der Abzug."]},
