@@ -2005,7 +2005,8 @@ function nachholHTML(p){if(!NACHHOL_AN)return"";const L=nachholStand(p).filter(x
     ${L.map(x=>`<div class="tagzeile"><div class="tagkopf"><span>Vom ${fmt(x.d)} <span class="minus2">−${sF(x.minus)} ⭐</span></span><span class="meta">bis ${fmt(x.bis)}</span></div><div class="meta">Mathe extra ${x.mathe?"✅":"⬜"} · Deutsch extra ${x.deutsch?"✅":"⬜"}${x.fertig?" · Sterne kommen gleich zurück":""}</div></div>`).join("")}
     ${KID?`<p class="hint" style="margin:6px 0 0">Heute geschafft: Mathe ${runden(KID,today,"mathe")}× · Deutsch ${runden(KID,today,"deutsch")}×</p>`:""}</div>`}
 /* Summe der automatischen Abzüge an einem Tag (schon gebucht + geplant) */
-const abzugTag=(p,d,plan)=>redeems.filter(r=>r.person===p&&r.datum===d&&r.auto).reduce((a,r)=>a+(+r.kosten||0),0)+(plan||[]).filter(x=>x[0]===p&&x[1]===d).reduce((a,x)=>a+(x[3]||1),0);
+/* Tageslimit gilt für „keine Aufgabe“ + Lernspiele; Pflicht-Abzüge (1 ⭐ je offene Pflicht) zählen extra */
+const abzugTag=(p,d,plan)=>redeems.filter(r=>r.person===p&&r.datum===d&&r.auto&&r.grund!=="pflicht").reduce((a,r)=>a+(+r.kosten||0),0)+(plan||[]).filter(x=>x[0]===p&&x[1]===d&&x[2]!=="pflicht").reduce((a,x)=>a+(x[3]||1),0);
 const spielAbzugCfg=()=>{const a=FAMCONF&&FAMCONF.spielAbzug;return a&&typeof a==="object"?a:{}};
 const PFLICHT_SPIELE=["mathe","deutsch"];
 const spielGemacht=(p,d,sp)=>taskLogs.some(l=>l.person===p&&l.datum===d&&l.aufgabe==="spiel-"+sp);
@@ -2030,14 +2031,14 @@ function abzugPlan(){
       if(abzugTag(p,d,out)>=MAX_ABZUG_TAG)continue;
       if(bal<=0)continue;bal--;out.push([p,d,"",1]);
     }}
-  /* 1 ⭐ Abzug für jeden Tag mit nicht erledigter Pflicht-Aufgabe */
+  /* 1 ⭐ Abzug für JEDE nicht erledigte Pflicht-Aufgabe (nicht an Tagen beim anderen Elternteil / Pausentagen) */
   for(const [p,ab] of Object.entries(pflichtAbzugCfg())){if(!ab||!PNAME[p])continue;
     let bal=starBalance(p)-out.filter(x=>x[0]===p).reduce((a,x)=>a+(x[3]||1),0);const start=ab>addDays(today,-30)?ab:addDays(today,-30);
     for(let d=start;d<today;d=addDays(d,1)){
       if(redeems.some(r=>r.id===`pflichtabzug-${p}-${d}`))continue;
       if(!pflichtOffen(p,d).length)continue;
       if(istWeg(p,d)||manuellAus(p,d))continue;
-      const n=Math.min(PFLICHT_ABZUG,bal,MAX_ABZUG_TAG-abzugTag(p,d,out));if(n<=0)continue;bal-=n;out.push([p,d,"pflicht",n]);
+      const n=Math.min(pflichtOffen(p,d).length*PFLICHT_ABZUG,bal);if(n<=0)continue;bal-=n;out.push([p,d,"pflicht",n]);
     }}
   /* 2 ⭐ Abzug für jeden Tag ohne Lernspiel */
   for(const [p,ab] of Object.entries(spielAbzugCfg())){if(!ab||!PNAME[p])continue;
@@ -2218,7 +2219,7 @@ function tageHTML(){if(KID)return"";
   return P.map(([p,n])=>{const tage=[];for(let i=0;i<7;i++)tage.push(addDays(today,-i));
     return `<details class="tage" open><summary>📅 Was hat ${esc(n)} gemacht? <span class="meta">(letzte 7 Tage)</span></summary>${tage.map(d=>tag(p,d)).join("")}</details>`}).join("")}
 function abzugHTML(){
-  if(KID){const ab=abzugCfg()[KID],sa=spielAbzugCfg()[KID];return (ab?`<p class="hint" style="margin:6px 0 0">😴 Achtung: An jedem Tag ohne erledigte Aufgabe gibt es <b>1 ⭐ Abzug</b>.</p>`:"")+(pflichtAbzugCfg()[KID]?`<p class="hint" style="margin:6px 0 0">📌 Erledige jeden Tag deine Pflicht-Aufgaben, sonst gibt es <b>1 ⭐ Abzug</b>.</p>`:"")+(sa?`<p class="hint" style="margin:6px 0 0">🎮 Mach jeden Tag <b>Mathe und Deutsch</b> (mindestens 9 von 10 richtig), sonst gibt es <b>${SPIEL_ABZUG} ⭐ Abzug</b>. Heute: Mathe ${spielGemacht(KID,today,"mathe")?"✅":"⬜"} · Deutsch ${spielGemacht(KID,today,"deutsch")?"✅":"⬜"}</p>`:"")}
+  if(KID){const ab=abzugCfg()[KID],sa=spielAbzugCfg()[KID];return (ab?`<p class="hint" style="margin:6px 0 0">😴 Achtung: An jedem Tag ohne erledigte Aufgabe gibt es <b>1 ⭐ Abzug</b>.</p>`:"")+(pflichtAbzugCfg()[KID]?`<p class="hint" style="margin:6px 0 0">📌 Erledige jeden Tag deine Pflicht-Aufgaben. <b>Für jede, die offen bleibt, gibt es 1 ⭐ Abzug.</b></p>`:"")+(sa?`<p class="hint" style="margin:6px 0 0">🎮 Mach jeden Tag <b>Mathe und Deutsch</b> (mindestens 9 von 10 richtig), sonst gibt es <b>${SPIEL_ABZUG} ⭐ Abzug</b>. Heute: Mathe ${spielGemacht(KID,today,"mathe")?"✅":"⬜"} · Deutsch ${spielGemacht(KID,today,"deutsch")?"✅":"⬜"}</p>`:"")}
   if(READONLY)return "";
   const P=persons().filter(([k])=>tasks.some(t=>t.person===k));if(!P.length)return "";
   return `<h3 class="sec">😴 Abzug fürs Nichtstun</h3><p class="hint">Für jeden Tag ohne erledigte Aufgabe (auch kein Lernspiel) wird 1 ⭐ abgezogen, aber nie unter 0. Tage ${UMG_TXT()} zählen nicht.</p>
@@ -2230,7 +2231,7 @@ function abzugHTML(){
 }
 function wireAbzug(){
   document.querySelectorAll("[data-pabz]").forEach(b=>b.onclick=async()=>{const p=b.dataset.pabz,cfg={...pflichtAbzugCfg()};cfg[p]=cfg[p]?"":today;
-    try{await store.conf({pflichtAbzug:cfg});FAMCONF.pflichtAbzug=cfg;toast(cfg[p]?`📌 Ab heute: 1 ⭐ Abzug bei offenen Pflichten für ${PNAME[p]}`:`Pflicht-Abzug für ${PNAME[p]} ausgeschaltet`);render()}catch(e){toast("Speichern ging nicht")}});
+    try{await store.conf({pflichtAbzug:cfg});FAMCONF.pflichtAbzug=cfg;toast(cfg[p]?`📌 Ab heute: 1 ⭐ Abzug je offener Pflicht für ${PNAME[p]}`:`Pflicht-Abzug für ${PNAME[p]} ausgeschaltet`);render()}catch(e){toast("Speichern ging nicht")}});
   document.querySelectorAll("[data-sabz]").forEach(b=>b.onclick=async()=>{const p=b.dataset.sabz,cfg={...spielAbzugCfg()};
     cfg[p]=cfg[p]?"":today;
     try{await store.conf({spielAbzug:cfg});FAMCONF.spielAbzug=cfg;toast(cfg[p]?`🎮 Ab heute: ${SPIEL_ABZUG} ⭐ Abzug pro Tag ohne Lernspiel für ${PNAME[p]}`:`Lernspiel-Abzug für ${PNAME[p]} ausgeschaltet`);render()}catch(e){toast("Speichern ging nicht")}});
@@ -2365,7 +2366,7 @@ const KID_NEWS=[
   {id:"k31",ic:"💪",t:"Neue Chance",x:"Hattest du eine 5 oder 6? Dann hol dir am nächsten Tag mit einer 1 oder 2 die Hälfte der Sterne zurück."},
   {id:"k32",ic:"⏰",t:"Erinnerung am Abend",x:"Ab 18 Uhr erinnert dich die App an deine Tagesnote, wenn du sie noch nicht gemacht hast."},
   {id:"k26",ic:"✍️",t:"Neue Deutsch-Aufgaben",x:"Im Deutsch-Detektiv gibt es jetzt zwei neue Aufgaben: Du hörst ein Wort und schreibst es selbst. Oder ein Buchstabe fehlt und du setzt ihn ein. Mit dem Lautsprecher kannst du das Wort nochmal hören."},
-  {id:"k25",ic:"📌",t:"Pflicht-Aufgaben zählen",x:"Ab jetzt gilt: Wenn eine Pflicht-Aufgabe am Tag offen bleibt, wird 1 Stern abgezogen. An freien Tagen, zum Beispiel bei Ausflügen, musst du nichts machen."},
+  {id:"k25",ic:"📌",t:"Pflicht-Aufgaben zählen",x:"Ab jetzt gilt: Für jede Pflicht-Aufgabe, die am Tag offen bleibt, wird 1 Stern abgezogen. Bei 3 offenen Pflichten sind das 3 Sterne. An Tagen, an denen du woanders schläfst, gilt das nicht. An freien Tagen, zum Beispiel bei Ausflügen, musst du nichts machen."},
   {id:"k24",ic:"💶",t:"Echtes Geld beim Geld-Profi",x:"Wenn du beim Geld-Profi alle 10 Aufgaben richtig hast, sammelst du 5 Cent. Am letzten Tag im Monat darfst du entscheiden: sparen oder bar auszahlen lassen. Das ist echtes Geld für dich!"},
   {id:"k23",ic:"📌",t:"Pflicht-Aufgaben",x:"Manche Aufgaben sind jetzt Pflicht-Aufgaben. Die musst du erledigen, auch wenn es dafür keine Sterne gibt. Du erkennst sie am Zeichen Pflicht."},
   {id:"k22",ic:"📈",t:"Spiele werden schwerer",x:"Jedes Mal, wenn du ein Lernspiel schaffst, wird das nächste ein kleines bisschen schwerer. Wenn du richtig gut bist, kommen Aufgaben aus der 3. Klasse."},
@@ -3573,9 +3574,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.33";const APP_BUILD=186;
+const APP_VER="V1.34";const APP_BUILD=187;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -5621,6 +5622,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-17d",d:"2026-12-17",t:"📌 Abzug je offener Pflicht",items:["Bleiben Pflicht-Aufgaben unerledigt, gibt es jetzt für jede einzelne 1 ⭐ Abzug (statt 1 ⭐ pro Tag). An Tagen beim anderen Elternteil und an Pausentagen gibt es keinen Abzug.","Das Tageslimit von 2 ⭐ gilt weiter für die übrigen automatischen Abzüge."]},
   {v:"2026-12-17c",d:"2026-12-17",t:"📋 Neue Aufgaben",items:["Neue Aufgaben für Kinder: Tisch decken und abräumen alleine (2 ⭐), Spülmaschine ausräumen, Frühstück selbst machen, beim Kochen helfen, Kleidung rauslegen, morgens ohne Erinnerung fertig (2 ⭐), Zimmer-Blitz, Fische füttern, Wäsche sortieren, Staubsaugen (2 ⭐)."]},
   {v:"2026-12-17b",d:"2026-12-17",t:"🧸 Neustart im Kindergarten",items:["John fängt in allen Lernspielen neu bei den Kindergarten-Aufgaben an und arbeitet sich von dort hoch.","Neu für Eltern: Unter Sterne → Spiele → „🎓 Startstufe festlegen“ kann die Stufe für jedes Kind gesetzt werden (Kindergarten bis Klasse 3)."]},
   {v:"2026-12-17a",d:"2026-12-17",t:"🎓 Runter bis Kindergarten & langsamer vorlesen",items:["Klappt eine Klassenstufe nicht (3 Runden unter 9 richtigen an mindestens 2 Tagen), geht es automatisch eine Klasse runter: Klasse 3 → Klasse 2 → Klasse 1 → Vorschule → Kindergarten.","Neue leichte Aufgaben mit Bildern: Zählen, Plus/Minus mit Bildern, Anlaute, Reime, Silben klatschen, Wort zum Bild finden. Alles wird automatisch vorgelesen.","Wer es wieder schafft, steigt wie gewohnt nach 3 guten Tagen auf.","Alles wird jetzt spürbar langsamer vorgelesen."]},
