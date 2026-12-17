@@ -3564,9 +3564,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.31";const APP_BUILD=184;
+const APP_VER="V1.32";const APP_BUILD=185;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -5525,6 +5525,8 @@ function renderAdminCards(){
   host.innerHTML=h;
   host.querySelectorAll("[data-acx]").forEach(b=>b.onclick=()=>{lsSet(b.dataset.acx,b.dataset.acid);renderAdminCards()});
   const rl=document.getElementById("acReload");if(rl)rl.onclick=async()=>{try{if(swReg)await swReg.update();const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.reload()};
+  /* Erzwungenes Update: automatisch neu laden (einmal pro Version, nie mitten im Lernspiel) */
+  if(rl&&!SPIEL_AKTIV&&!document.querySelector("#sheetHost .sheet")){const k="fk-autoupd-"+st.minVer;try{if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,"1");setTimeout(()=>{if(!SPIEL_AKTIV)rl.click()},1500)}}catch(e){}}
   const rx=document.getElementById("acReplyX");if(rx)rx.onclick=()=>{let r=[];try{r=JSON.parse(lsGet("fk-sup-read")||"[]")}catch(e){}r.push(REPLY.id);lsSet("fk-sup-read",JSON.stringify(r.slice(-20)));REPLY=null;renderAdminCards();const db=FS||(typeof FSR!=="undefined"&&FSR)||supDB();if(db)checkReplies(db)};
   host.querySelectorAll("[data-vote]").forEach(b=>b.onclick=async()=>{const u2=CTL.umfrage;if(!u2)return;
     try{const uid=await ensureAuth();await supDB().doc(`umfragen/${u2.id}/stimmen/${uid}`).set({wahl:+b.dataset.vote,zeit:nowISO()});lsSet("fk-poll-"+u2.id,"v");toast("Danke für deine Stimme! 🙏");renderAdminCards()}
