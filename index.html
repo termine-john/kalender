@@ -76,6 +76,12 @@ html{-webkit-text-size-adjust:100%}:root{padding-top:env(safe-area-inset-top,0px
 @keyframes bstPuls{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
 @keyframes bstZeit{from{width:100%}to{width:0}}
 .bstani.kurz .bst-drache,.bstani.kurz .bst-gross,.bstani.kurz .bst-sterne i{animation:none;opacity:1}
+.sperrbar{display:flex;gap:6px;flex-wrap:wrap;padding:6px 12px 0}.sperrchip{flex:1 1 auto;border:2px solid #e5484d;color:inherit;background:rgba(229,72,77,.08);border-radius:999px;padding:8px 12px;font:inherit;font-weight:800;font-size:.9rem}
+.sperrchip.an{background:#e5484d;color:#fff;animation:spPuls 2s ease-in-out infinite}@keyframes spPuls{50%{opacity:.8}}
+.sperrwahl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+#sperrOverlay{position:fixed;inset:0;z-index:99999;background:radial-gradient(circle at 50% 30%,#2a1418,#0d0d12);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:#fff}
+#sperrOverlay[hidden]{display:none}.sperrbox{max-width:360px}.sperric{font-size:80px}.sperrbox h2{margin:8px 0}.sperrbis{font-size:1.3rem;font-weight:800;color:#ffb3b5}.sperrgrund{font-size:1.1rem;font-style:italic}
+body.gesperrt{overflow:hidden}
 .tonbox{border:1px solid var(--line);border-radius:14px;padding:10px;margin:6px 0}.tonbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.tonbtns button{flex:1 1 auto;padding:9px 8px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:inherit;font:inherit;font-weight:700}.tonbtns button[aria-pressed="true"]{outline:3px solid var(--accent)}
 .tonwoche{display:inline-flex;gap:4px;margin:4px 0}.tondot{display:inline-flex;flex-direction:column;align-items:center;font-size:18px;line-height:1}.tondot small{font-size:.6rem;opacity:.7}
 .tonkid{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0}.kuehlbtn{min-width:110px;font-size:.95rem;line-height:1.2;border-color:#7cc4ff}
@@ -865,6 +871,7 @@ textarea.cfg{font:inherit;font-size:.8rem;font-family:ui-monospace,monospace;col
     <button role="tab" data-view="ferien">Ferien</button><button role="tab" data-view="familie">Familie</button><button role="tab" data-view="sterne">Sterne</button>
   </div>
   </header>
+  <div id="sperrBar"></div><div id="sperrOverlay" hidden></div>
 
   <div id="adminCards"></div>
   <section class="installbar newcard" id="newCard" hidden>
@@ -1150,7 +1157,7 @@ async function init(){
     if(conf){const n=conf.data().namen,ks=conf.data().personen;if(Array.isArray(n)){setPersons(Array.isArray(ks)&&ks.length===n.length?ks:BASE_SLOTS.slice(0,n.length),n);try{localStorage.setItem("fk-namen",JSON.stringify(n))}catch(e){}}}
     LESE=conf?(conf.data().lesen||[]):[];
     if(conf&&conf.data().bilder)setPhotos(conf.data().bilder);
-    FAMCONF=conf?conf.data():{};
+    FAMCONF=conf?conf.data():{};try{sperrCheck();sperrBarFill()}catch(e){}
     if(conf)setFarben(conf.data().farben||{});
     watchWishes();
     PUB_RAW=snap.docs.filter(d=>d.id!=="_config").map(d=>({...d.data(),id:d.id}));
@@ -3034,6 +3041,36 @@ function spielStart(sp){
   document.querySelectorAll("[data-sp]").forEach(b=>b.onclick=()=>spielRunde(sp,b.dataset.sp));
   document.getElementById("spX").onclick=closeSheet;
 }
+/* ================= 🔒 Kinder-App schnell sperren (Eltern) ================= */
+const sperreCfg=()=>(FAMCONF&&FAMCONF.sperre)||{};
+function sperreAktiv(p){const x=sperreCfg()[p];if(!x)return null;if(x.bis&&x.bis<=nowISO())return null;return x}
+const sperreBisTxt=x=>{if(!x.bis)return"bis ihr sie wieder freigebt";const d=new Date(x.bis),hm=d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});return (d.toDateString()===new Date().toDateString()?"bis "+hm+" Uhr":"bis morgen "+hm+" Uhr")};
+function sperrBarFill(){const el=document.getElementById("sperrBar");if(!el)return;if(KID||READONLY||ROLE!=="schreiben"||!DATA_READY){el.innerHTML="";return}
+  const P=persons().filter(([k])=>tasks.some(t=>t.person===k));if(!P.length){el.innerHTML="";return}
+  el.innerHTML=`<div class="sperrbar">${P.map(([k,n])=>{const x=sperreAktiv(k);return x?`<button class="sperrchip an" data-entsperr="${k}">🔒 ${esc(n)} gesperrt ${esc(sperreBisTxt(x))} · <b>🔓 Freigeben</b></button>`:`<button class="sperrchip" data-sperr="${k}">🔒 ${esc(n)}s App sperren</button>`}).join("")}</div>`;
+  el.querySelectorAll("[data-sperr]").forEach(b=>b.onclick=()=>sperrDialog(b.dataset.sperr));
+  el.querySelectorAll("[data-entsperr]").forEach(b=>b.onclick=async()=>{const k=b.dataset.entsperr;const c={...sperreCfg()};delete c[k];try{await store.conf({sperre:c});FAMCONF.sperre=c;sperrBarFill();toast(`🔓 ${PNAME[k]}s App ist wieder frei`)}catch(e){toast("Ging nicht – Internet prüfen")}})}
+function sperrDialog(k){const n=PNAME[k]||"";
+  sheet(`🔒 ${esc(n)}s App sperren`,`<p class="hint" style="margin-top:0">Auf ${esc(n)}s Handy erscheint sofort ein Sperrbildschirm. Aufgaben, Spiele und Belohnungen gehen dann nicht.</p>
+    <div class="sperrwahl">${[[30,"30 Minuten"],[60,"1 Stunde"],[120,"2 Stunden"],["morgen","Bis morgen früh"],[0,"Bis wir freigeben"]].map(([m,t])=>`<button class="btn ghost" data-sdauer="${m}">${t}</button>`).join("")}</div>
+    <label class="f">Grund (optional, ${esc(n)} sieht ihn)<input id="sGrund" maxlength="80" placeholder="z. B. Wir reden heute Abend in Ruhe"></label>
+    <button class="btn ghost" id="sX" style="width:100%">Abbrechen</button>`);
+  document.getElementById("sX").onclick=closeSheet;
+  document.querySelectorAll("[data-sdauer]").forEach(b=>b.onclick=async()=>{const m=b.dataset.sdauer;let bis="";
+    if(m==="morgen"){const d=new Date();d.setDate(d.getDate()+1);d.setHours(7,0,0,0);bis=d.toISOString()}else if(+m)bis=new Date(Date.now()+ +m*60000).toISOString();
+    const c={...sperreCfg(),[k]:{bis,grund:document.getElementById("sGrund").value.trim().slice(0,80),zeit:nowISO()}};
+    try{await store.conf({sperre:c});FAMCONF.sperre=c;closeSheet();sperrBarFill();toast(`🔒 ${n}s App ist gesperrt`)}catch(e){toast("Ging nicht – Internet prüfen")}})}
+let _sperrSay="";
+function sperrCheck(){const o=document.getElementById("sperrOverlay");if(!o)return;const x=KID?sperreAktiv(KID):null;
+  if(!x){if(!o.hidden){o.hidden=true;o.innerHTML="";document.body.classList.remove("gesperrt");toast("🔓 Die App ist wieder frei!")}return}
+  if(SPIEL_AKTIV)try{closeSheet()}catch(e){}
+  const txt=`Die App ist gerade gesperrt, ${sperreBisTxt(x)}.${x.grund?" "+x.grund:""}`;
+  o.hidden=false;document.body.classList.add("gesperrt");
+  o.innerHTML=`<div class="sperrbox"><div class="sperric">🔒</div><h2>Die App ist gerade gesperrt</h2><p class="sperrbis">${esc(sperreBisTxt(x))}</p>${x.grund?`<p class="sperrgrund">„${esc(x.grund)}“</p>`:""}
+    <p class="hint">Atme tief durch. Wenn die Sperre vorbei ist, geht alles wieder.</p><button class="btn ghost" id="sperrHoer">🔊 Vorlesen</button></div>`;
+  document.getElementById("sperrHoer").onclick=()=>speak(txt);
+  if(_sperrSay!==x.zeit){_sperrSay=x.zeit;if(TTS_OK&&ttsAuto())setTimeout(()=>speak(txt),500)}}
+setInterval(()=>{if(KID)sperrCheck();else if(document.querySelector(".sperrchip.an"))sperrBarFill()},20000);
 /* ================= 🤝 Ton-Ampel (🟢 = +1 ⭐ Respekt-Bonus) & 🧊 Abkühl-Pause ================= */
 const TON={gruen:["🟢","Respektvoller Ton",1],gelb:["🟡","Ton: ging so",0],rot:["🔴","Ton: frech",0]};
 const tonLog=(p,d)=>taskLogs.find(l=>l.id===`ton-${p}-${d}`);
@@ -3611,9 +3648,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.35";const APP_BUILD=188;
+const APP_VER="V1.36";const APP_BUILD=189;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -4359,6 +4396,7 @@ function zoomSperre(an){const m=document.querySelector('meta[name="viewport"]');
 function spielBelegt(){SPIEL_AKTIV=true;zoomSperre(true)}
 function spielFrei(){if(!SPIEL_AKTIV)return;SPIEL_AKTIV=false;zoomSperre(false);if(RENDER_WARTET){RENDER_WARTET=false;setTimeout(()=>{try{render()}catch(e){}},80)}}
 function render(){
+  try{sperrCheck();sperrBarFill()}catch(e){}
   if(SPIEL_AKTIV){RENDER_WARTET=true;return}
   const allE=entries,allP=PEOPLE;ALLE=allE;
   if(FILTER&&!PNAME[FILTER])FILTER="";
@@ -5659,6 +5697,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-17f",d:"2026-12-17",t:"🔒 Kinder-App sperren",items:["Ganz oben auf der Hauptseite gibt es für Eltern den Knopf „🔒 App sperren“ für jedes Kind: 30 Min., 1 Std., 2 Std., bis morgen früh oder bis zur Freigabe – mit optionalem Grund.","Auf dem Kinder-Handy erscheint sofort ein Sperrbildschirm mit Uhrzeit, Grund und Vorlesen. Läuft die Zeit ab oder gebt ihr frei, geht alles automatisch wieder."]},
   {v:"2026-12-17e",d:"2026-12-17",t:"🤝 Ton-Ampel & 🧊 Abkühl-Pause",items:["Neu in der Übersicht: Ton-Ampel für jeden Tag. 🟢 Respektvoll gibt 1 ⭐ Respekt-Bonus, 🟡 und 🔴 ziehen nichts ab – sie zeigen nur, wie der Tag war.","Kinder sehen ihre Ton-Woche als Punkte (🟢🟡🔴).","Neuer Knopf für Kinder: 🧊 Ich brauche eine Pause – 5 Minuten mit Atem-Kreis und Timer. Eltern sehen, wenn das Kind sich selbst eine Pause genommen hat."]},
   {v:"2026-12-17d",d:"2026-12-17",t:"📌 Abzug je offener Pflicht",items:["Bleiben Pflicht-Aufgaben unerledigt, gibt es jetzt für jede einzelne 1 ⭐ Abzug (statt 1 ⭐ pro Tag). An Tagen beim anderen Elternteil und an Pausentagen gibt es keinen Abzug.","Das Tageslimit von 2 ⭐ gilt weiter für die übrigen automatischen Abzüge."]},
   {v:"2026-12-17c",d:"2026-12-17",t:"📋 Neue Aufgaben",items:["Neue Aufgaben für Kinder: Tisch decken und abräumen alleine (2 ⭐), Spülmaschine ausräumen, Frühstück selbst machen, beim Kochen helfen, Kleidung rauslegen, morgens ohne Erinnerung fertig (2 ⭐), Zimmer-Blitz, Fische füttern, Wäsche sortieren, Staubsaugen (2 ⭐)."]},
