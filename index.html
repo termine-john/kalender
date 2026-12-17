@@ -3047,11 +3047,11 @@ function sperreAktiv(p){const x=sperreCfg()[p];if(!x)return null;if(x.bis&&x.bis
 const sperreBisTxt=x=>{if(!x.bis)return"bis ihr sie wieder freigebt";const d=new Date(x.bis),hm=d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});return (d.toDateString()===new Date().toDateString()?"bis "+hm+" Uhr":"bis morgen "+hm+" Uhr")};
 function sperrBarFill(){const el=document.getElementById("sperrBar");if(!el)return;if(KID||READONLY||ROLE!=="schreiben"||!DATA_READY){el.innerHTML="";return}
   const P=persons().filter(([k])=>tasks.some(t=>t.person===k));if(!P.length){el.innerHTML="";return}
-  el.innerHTML=`<div class="sperrbar">${P.map(([k,n])=>{const x=sperreAktiv(k);return x?`<button class="sperrchip an" data-entsperr="${k}">🔒 ${esc(n)} gesperrt ${esc(sperreBisTxt(x))} · <b>🔓 Freigeben</b></button>`:`<button class="sperrchip" data-sperr="${k}">🔒 ${esc(n)}s App sperren</button>`}).join("")}</div>`;
+  el.innerHTML=`<div class="sperrbar">${P.map(([k,n])=>{const x=sperreAktiv(k);return x?`<button class="sperrchip an" data-entsperr="${k}">🔒 ${esc(n)} gesperrt ${esc(sperreBisTxt(x))} · <b>🔓 Freigeben</b></button>`:`<button class="sperrchip" data-sperr="${k}">🚨 Notfall-Sperre ${esc(n)}</button>`}).join("")}</div>`;
   el.querySelectorAll("[data-sperr]").forEach(b=>b.onclick=()=>sperrDialog(b.dataset.sperr));
   el.querySelectorAll("[data-entsperr]").forEach(b=>b.onclick=async()=>{const k=b.dataset.entsperr;const c={...sperreCfg()};delete c[k];try{await store.conf({sperre:c});FAMCONF.sperre=c;sperrBarFill();toast(`🔓 ${PNAME[k]}s App ist wieder frei`)}catch(e){toast("Ging nicht – Internet prüfen")}})}
 function sperrDialog(k){const n=PNAME[k]||"";
-  sheet(`🔒 ${esc(n)}s App sperren`,`<p class="hint" style="margin-top:0">Auf ${esc(n)}s Handy erscheint sofort ein Sperrbildschirm. Aufgaben, Spiele und Belohnungen gehen dann nicht.</p>
+  sheet(`🚨 Notfall-Sperre für ${esc(n)}`,`<p class="hint" style="margin-top:0">Auf ${esc(n)}s Handy erscheint sofort ein ruhiger Sperrbildschirm. Vorgelesen wird nur: „Die App ist jetzt gesperrt, damit du dich wieder beruhigen kannst.“</p>
     <div class="sperrwahl">${[[30,"30 Minuten"],[60,"1 Stunde"],[120,"2 Stunden"],["morgen","Bis morgen früh"],[0,"Bis wir freigeben"]].map(([m,t])=>`<button class="btn ghost" data-sdauer="${m}">${t}</button>`).join("")}</div>
     <label class="f">Grund (optional, ${esc(n)} sieht ihn)<input id="sGrund" maxlength="80" placeholder="z. B. Wir reden heute Abend in Ruhe"></label>
     <button class="btn ghost" id="sX" style="width:100%">Abbrechen</button>`);
@@ -3064,12 +3064,12 @@ let _sperrSay="";
 function sperrCheck(){const o=document.getElementById("sperrOverlay");if(!o)return;const x=KID?sperreAktiv(KID):null;
   if(!x){if(!o.hidden){o.hidden=true;o.innerHTML="";document.body.classList.remove("gesperrt");toast("🔓 Die App ist wieder frei!")}return}
   if(SPIEL_AKTIV)try{closeSheet()}catch(e){}
-  const txt=`Die App ist gerade gesperrt, ${sperreBisTxt(x)}.${x.grund?" "+x.grund:""}`;
+  const txt="Die App ist jetzt gesperrt, damit du dich wieder beruhigen kannst.";
   o.hidden=false;document.body.classList.add("gesperrt");
-  o.innerHTML=`<div class="sperrbox"><div class="sperric">🔒</div><h2>Die App ist gerade gesperrt</h2><p class="sperrbis">${esc(sperreBisTxt(x))}</p>${x.grund?`<p class="sperrgrund">„${esc(x.grund)}“</p>`:""}
+  o.innerHTML=`<div class="sperrbox"><div class="sperric">🔒</div><h2>Die App ist gesperrt, damit du dich wieder beruhigen kannst.</h2><p class="sperrbis">${esc(sperreBisTxt(x))}</p>${x.grund?`<p class="sperrgrund">„${esc(x.grund)}“</p>`:""}
     <p class="hint">Atme tief durch. Wenn die Sperre vorbei ist, geht alles wieder.</p><button class="btn ghost" id="sperrHoer">🔊 Vorlesen</button></div>`;
   document.getElementById("sperrHoer").onclick=()=>speak(txt);
-  if(_sperrSay!==x.zeit){_sperrSay=x.zeit;if(TTS_OK&&ttsAuto())setTimeout(()=>speak(txt),500)}}
+  if(_sperrSay!==x.zeit){_sperrSay=x.zeit;if(TTS_OK)setTimeout(()=>speak(txt,null,.75),500)}}
 setInterval(()=>{if(KID)sperrCheck();else if(document.querySelector(".sperrchip.an"))sperrBarFill()},20000);
 /* ================= 🤝 Ton-Ampel (🟢 = +1 ⭐ Respekt-Bonus) & 🧊 Abkühl-Pause ================= */
 const TON={gruen:["🟢","Respektvoller Ton",1],gelb:["🟡","Ton: ging so",0],rot:["🔴","Ton: frech",0]};
@@ -3648,9 +3648,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.36";const APP_BUILD=189;
+const APP_VER="V1.37";const APP_BUILD=190;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -5697,6 +5697,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-17g",d:"2026-12-17",t:"🚨 Notfall-Sperre",items:["Der Sperr-Knopf heißt jetzt „🚨 Notfall-Sperre“. Auf dem Kinder-Handy wird nur noch ruhig vorgelesen: „Die App ist jetzt gesperrt, damit du dich wieder beruhigen kannst.“"]},
   {v:"2026-12-17f",d:"2026-12-17",t:"🔒 Kinder-App sperren",items:["Ganz oben auf der Hauptseite gibt es für Eltern den Knopf „🔒 App sperren“ für jedes Kind: 30 Min., 1 Std., 2 Std., bis morgen früh oder bis zur Freigabe – mit optionalem Grund.","Auf dem Kinder-Handy erscheint sofort ein Sperrbildschirm mit Uhrzeit, Grund und Vorlesen. Läuft die Zeit ab oder gebt ihr frei, geht alles automatisch wieder."]},
   {v:"2026-12-17e",d:"2026-12-17",t:"🤝 Ton-Ampel & 🧊 Abkühl-Pause",items:["Neu in der Übersicht: Ton-Ampel für jeden Tag. 🟢 Respektvoll gibt 1 ⭐ Respekt-Bonus, 🟡 und 🔴 ziehen nichts ab – sie zeigen nur, wie der Tag war.","Kinder sehen ihre Ton-Woche als Punkte (🟢🟡🔴).","Neuer Knopf für Kinder: 🧊 Ich brauche eine Pause – 5 Minuten mit Atem-Kreis und Timer. Eltern sehen, wenn das Kind sich selbst eine Pause genommen hat."]},
   {v:"2026-12-17d",d:"2026-12-17",t:"📌 Abzug je offener Pflicht",items:["Bleiben Pflicht-Aufgaben unerledigt, gibt es jetzt für jede einzelne 1 ⭐ Abzug (statt 1 ⭐ pro Tag). An Tagen beim anderen Elternteil und an Pausentagen gibt es keinen Abzug.","Das Tageslimit von 2 ⭐ gilt weiter für die übrigen automatischen Abzüge."]},
