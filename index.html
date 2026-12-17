@@ -3350,6 +3350,9 @@ function spielRunde(sp,p){
     let st=G.ok>=ZWEI?2:G.ok>=EIN?1:0,info="";
     if(p){if(G.ok>=EIN){const tage=stufeTage(p,sp,stf,true);stufeTagMerken(p,sp,stf);G.tageOk=tage.size;G.neuS=tage.size>=STUFE_TAGE?stf+1:stf}else{G.neuS=G.ok<=5?stf-1:stf;const runter=klassenFehl(p,sp,stf,false);if(runter&&runter<G.neuS){G.neuS=runter;G.klRunter=true}}
       if(G.ok>=EIN)klassenFehl(p,sp,stf,true);G.neuS=Math.min(STUFE_MAX,Math.max(STUFE_MIN,G.neuS));setSpielStufe(p,sp,G.neuS);
+      /* ⬆️ Aufstieg: 1 ⭐ pro neu erreichter Stufe (jede Stufe nur einmal) · ⬇️ Abstieg: keine Sterne */
+      if(G.neuS>stf){const rk=((stufeVorgabe(p)||{}).ts||"start").slice(0,16),key=`${p}|${sp}|${G.neuS}|${rk}`;
+        if(!taskLogs.some(l=>l.aufstieg===key)){G.aufBonus=1;store.add({typ:"erledigt",aufgabe:"bonus",person:p,sterne:1,datum:today,titel:`⬆️ Neue Stufe: ${SPIELE[sp].kurz} · ${klasseTxt(G.neuS)} Stufe ${stufeTxt(G.neuS)}`,aufstieg:key}).catch(()=>{})}}
       const frei=Math.max(0,spielLimit()-spielHeute(p));if(st>frei){info=frei?`Heute gibt es nur noch ${frei} ⭐ aus Spielen.`:"Das Tageslimit für Spiele-Sterne ist erreicht. Morgen geht es weiter!";st=frei}}
     else st=0;
     if(p&&st>0){const c=capSterne(p,today,"sonder",st);if(c<st){info=c?`Heute gibt es nur noch ${c} ⭐ Extra-Sterne.`:"Das Tageslimit für Extra-Sterne ist erreicht. Morgen geht es weiter!";st=c}}
@@ -3361,7 +3364,7 @@ function spielRunde(sp,p){
     sheet(SPIELE[sp].n,`<div class="spiel" style="text-align:center"><div style="font-size:52px">${G.ok>=EIN?"🌟":"🙂"}</div>
       <h3 style="margin:4px 0">${G.ok} von ${N} richtig</h3><p>${msg}</p>
       ${st?`<p><b style="color:var(--star)">+${st} ⭐</b>${KID?" · sobald "+ELT()+" bestätigt haben":""}</p>`:""}${info?`<p class="hint">${info}</p>`:""}${geldPlus?`<p><b style="color:#3fb950">💶 +5 Cent gesammelt!</b> Diesen Monat schon ${ctEuro(geldSpielMonat(p)+5)}. Am ${fmt(monatsEnde(today.slice(0,7)))} darfst du entscheiden: sparen oder bar auszahlen.</p>`:p&&sp==="geld"&&G.ok>=EIN?`<p class="hint">💶 Bei 10 von 10 richtig gibt es 5 Cent fürs Sparkonto.</p>`:""}
-      ${p&&G.neuS>stf?`<p class="hint">⬆️ ${STUFE_TAGE} Tage geschafft! Ab jetzt wird es ein bisschen schwerer (${stufeKlasse(G.neuS)>stufeKlasse(stf)?`jetzt ${klasseTxt(G.neuS)}!`:`Stufe ${stufeTxt(G.neuS)}`}).</p>`:p&&G.neuS<stf?`<p class="hint">${G.klRunter?`💪 Wir üben erst mal mit leichteren Aufgaben weiter: ${klasseTxt(G.neuS)}. Wenn das gut klappt, geht es wieder hoch!`:"Nächstes Mal wird es etwas leichter."}</p>`:p&&G.ok>=EIN&&G.tageOk?`<p class="hint">📈 ${klasseTxt(stf)}, Stufe ${stufeTxt(stf)}: ${"🟩".repeat(G.tageOk)}${"⬜".repeat(Math.max(0,STUFE_TAGE-G.tageOk))} – noch ${STUFE_TAGE-G.tageOk} ${STUFE_TAGE-G.tageOk===1?"Tag":"Tage"} mit ${SPIEL_MIN} richtigen, dann wird es schwerer.</p>`:""}</div>
+      ${p&&G.aufBonus?`<p class="hint" style="font-weight:800;color:var(--star)">🌟 +1 ⭐ für die neue Stufe!</p>`:""}${p&&G.neuS>stf?`<p class="hint">⬆️ ${STUFE_TAGE} Tage geschafft! Ab jetzt wird es ein bisschen schwerer (${stufeKlasse(G.neuS)>stufeKlasse(stf)?`jetzt ${klasseTxt(G.neuS)}!`:`Stufe ${stufeTxt(G.neuS)}`}).</p>`:p&&G.neuS<stf?`<p class="hint">${G.klRunter?`💪 Wir üben erst mal mit leichteren Aufgaben weiter: ${klasseTxt(G.neuS)}. Wenn das gut klappt, geht es wieder hoch!`:"Nächstes Mal wird es etwas leichter."}</p>`:p&&G.ok>=EIN&&G.tageOk?`<p class="hint">📈 ${klasseTxt(stf)}, Stufe ${stufeTxt(stf)}: ${"🟩".repeat(G.tageOk)}${"⬜".repeat(Math.max(0,STUFE_TAGE-G.tageOk))} – noch ${STUFE_TAGE-G.tageOk} ${STUFE_TAGE-G.tageOk===1?"Tag":"Tage"} mit ${SPIEL_MIN} richtigen, dann wird es schwerer.</p>`:""}</div>
       <details class="loesungen" ${G.ok<N?"open":""}><summary>📋 Lösungen ansehen${G.ok<N?` · ${N-G.ok} ${N-G.ok===1?"Fehler":"Fehler"}`:""}</summary>
         ${G.log.map((x,i)=>`<div class="lsg ${x.ok?"ok":"no"}"><span class="lnr">${x.ok?"✅":"❌"}</span><div><b>${i+1}. ${esc(x.q)}</b>${x.opts&&x.opts.length===2?`<br><span class="meta">${x.opts.map(esc).join(" oder ")}</span>`:""}
           <br>${x.ok?`Deine Antwort: <b>${esc(x.a)}</b>`:`${x.v===null?"⏰ Keine Antwort":`Deine Antwort: <b class="lfal">${esc(x.v)}</b>`} · Richtig: <b class="lgut">${esc(x.a)}</b>`}</div></div>`).join("")}
@@ -3650,9 +3653,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.39";const APP_BUILD=192;
+const APP_VER="V1.40";const APP_BUILD=193;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190,"1.38":191,"1.39":192};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190,"1.38":191,"1.39":192,"1.40":193};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -5699,6 +5702,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-17i",d:"2026-12-17",t:"⬆️ Stern für jede neue Stufe",items:["Steigt das Kind in einem Lernspiel eine Stufe auf, gibt es 1 ⭐ extra – jede Stufe nur einmal.","Beim Abstieg gibt es keine Sterne."]},
   {v:"2026-12-17h",d:"2026-12-17",t:"⏱️ Notfall-Sperre 15 Minuten",items:["Die Notfall-Sperre hebt sich nach 15 Minuten automatisch auf, wenn sie nicht vorher freigegeben wird."]},
   {v:"2026-12-17g",d:"2026-12-17",t:"🚨 Notfall-Sperre",items:["Der Sperr-Knopf heißt jetzt „🚨 Notfall-Sperre“. Auf dem Kinder-Handy wird nur noch ruhig vorgelesen: „Die App ist jetzt gesperrt, damit du dich wieder beruhigen kannst.“"]},
   {v:"2026-12-17f",d:"2026-12-17",t:"🔒 Kinder-App sperren",items:["Ganz oben auf der Hauptseite gibt es für Eltern den Knopf „🔒 App sperren“ für jedes Kind: 30 Min., 1 Std., 2 Std., bis morgen früh oder bis zur Freigabe – mit optionalem Grund.","Auf dem Kinder-Handy erscheint sofort ein Sperrbildschirm mit Uhrzeit, Grund und Vorlesen. Läuft die Zeit ab oder gebt ihr frei, geht alles automatisch wieder."]},
