@@ -3330,7 +3330,8 @@ function spielRunde(sp,p){
   document.addEventListener("visibilitychange",sichtWechsel);window.addEventListener("blur",sichtAus);window.addEventListener("focus",sichtAn);
   const sichtEnde=()=>{spielFrei();document.removeEventListener("visibilitychange",sichtWechsel);window.removeEventListener("blur",sichtAus);window.removeEventListener("focus",sichtAn)};
   const vorlesen=(sp==="deutsch"||lese)&&TTS_OK,autoV=vorlesen&&(()=>{try{return localStorage.getItem("fk-spiel-tts")!=="0"}catch(e){return true}})();
-  const sagFrage=(start)=>{const A=G.auf,kl=`${klasseTxt(stf)}. `,ab=Date.now(),warAktiv=!G.warte&&!start,tok=G.sagTok=(G.sagTok||0)+1,warStart=start||G.ersteLese;if(start)G.ersteLese=true;if(!start)G.warte=true;
+  const sagFrage=(start)=>{const A=G.auf,kl=(()=>{if(!start)return"";const k=`fk-stufe-gesagt-${sp}-${p||"x"}`,alt=lsGet(k);if(alt===String(stf))return"";lsSet(k,String(stf));
+      return alt===""?`Du bist in: ${klasseTxt(stf)}, Stufe ${stufeTxt(stf)}. `:(+alt<stf?`Super! Neue Stufe: ${klasseTxt(stf)}, Stufe ${stufeTxt(stf)}. `:`Jetzt etwas leichter: ${klasseTxt(stf)}, Stufe ${stufeTxt(stf)}. `)})(),ab=Date.now(),warAktiv=!G.warte&&!start,tok=G.sagTok=(G.sagTok||0)+1,warStart=start||G.ersteLese;if(start)G.ersteLese=true;if(!start)G.warte=true;
     const los=()=>{if(G.auf!==A||busy||G.sagTok!==tok)return;G.ersteLese=false;if(warAktiv)G.t0+=Date.now()-ab;else if(warStart)G.t0=Date.now();G.warte=false};
     const tempo=G.langsam?.58:(stf<1?.7:sp==="deutsch"||lese?.72:.8);G.langsam=false;
     if(A.say){speak((start?kl:"")+A.say,los,tempo);return}if(A.sag){let t=A.sag;if(sp==="deutsch"&&lese&&A.opts&&A.opts.length===2&&/richtig geschrieben/.test(A.q))t+=` Das Wort heißt: ${A.a}.`;speak((start?kl:"")+t,los,tempo);return}let q=A.q;if(sp==="mathe")q=q.replace(/·/g," mal ").replace(/:/g," geteilt durch ").replace(/−/g," minus ").replace(/\+/g," plus ").replace(/\?/g," wie viel ").replace(/=/g," ist ");
@@ -3675,9 +3676,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.44";const APP_BUILD=197;
+const APP_VER="V1.45";const APP_BUILD=198;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190,"1.38":191,"1.39":192,"1.40":193,"1.41":194,"1.42":195,"1.43":196,"1.44":197};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190,"1.38":191,"1.39":192,"1.40":193,"1.41":194,"1.42":195,"1.43":196,"1.44":197,"1.45":198};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -5724,6 +5725,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-18b",d:"2026-12-18",t:"🔊 Stufe nur einmal ansagen",items:["Die Klasse und Stufe wird nicht mehr bei jeder Aufgabe angesagt, sondern nur einmal – und dann erst wieder, wenn es eine Stufe hoch oder runter geht."]},
   {v:"2026-12-18a",d:"2026-12-18",t:"🏠 Bis 15 Uhr normal",items:["Freitags funktioniert die Kinder-App an Tagen beim anderen Elternteil bis 15 Uhr ganz normal (Aufgaben, Lernspiele, Belohnungen). Erst danach macht das Sterne-System Pause. An den übrigen Tagen dort ist wie bisher den ganzen Tag Pause."]},
   {v:"2026-12-17k",d:"2026-12-17",t:"🐉 Flammi 2.0",items:["Flammi begleitet jetzt das Kind direkt in seinem Bereich: mit Sprechblase, die zum Tag passt (offene Pflichten, Lernspiele, Lob für guten Ton, Ranzen packen …), und 🔊 Vorlesen.","Flammi kann gestreichelt und einmal am Tag gefüttert werden – sobald eine Aufgabe erledigt ist.","8 Outfits zum Freischalten: Schleife, Winterschal, Cap, Sonnenbrille, Doktorhut, Piratenhut, Krone und Helden-Umhang – für Pflichten, guten Ton, neue Stufen, Schatztruhe und Wochen-Held.","Flammi trägt sein Outfit auch in der Bestanden-Animation."]},
   {v:"2026-12-17j",d:"2026-12-17",t:"📌 Bonus für alle Pflichten",items:["Sind an einem Tag alle Pflicht-Aufgaben erledigt und bestätigt, gibt es 3 ⭐ Bonus.","Das Kind sieht in seinem Bereich, wie viele Pflichten heute schon geschafft sind (z. B. 2/4)."]},
