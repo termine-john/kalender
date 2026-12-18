@@ -1979,9 +1979,9 @@ function readTasks(){
 /* Manuell pausiert (nur Eltern): FAMCONF.pause={person:[[von,bis|""],...]} */
 const pauseCfg=()=>{const a=FAMCONF&&FAMCONF.pause;return a&&typeof a==="object"?a:{}};
 const manuellAus=(p,day)=>(pauseCfg()[p]||[]).some(z=>Array.isArray(z)&&z[0]<=day&&(!z[1]||day<=z[1]));
-/* An Tagen beim anderen Elternteil funktioniert die Kinder-App noch bis 15 Uhr normal */
+/* Freitags (Abholtag) funktioniert die Kinder-App an Tagen beim anderen Elternteil noch bis 15 Uhr normal, sonst den ganzen Tag Pause */
 const UMG_BIS_STUNDE=15;
-const wegJetzt=p=>istWeg(p,today)&&new Date().getHours()>=UMG_BIS_STUNDE;
+const wegJetzt=p=>{if(!istWeg(p,today))return false;const n=new Date();return n.getDay()!==5||n.getHours()>=UMG_BIS_STUNDE};
 const sternPause=p=>!!p&&(manuellAus(p,today)||wegJetzt(p));
 {let _ps;setInterval(()=>{if(typeof KID==="undefined"||!KID)return;const x=sternPause(KID);if(_ps!==undefined&&x!==_ps&&!SPIEL_AKTIV)try{render()}catch(e){}_ps=x},60000)}
 const pauseToast=p=>manuellAus(p,today)?toast(KID?"⏸️ Das Sterne-System ist gerade pausiert.":`⏸️ Das Sterne-System von ${PNAME[p]} ist pausiert`):toast(KID?"🏠 Heute bist du "+UMG_TXT()+": Sterne machen Pause. Morgen geht's weiter!":`🏠 ${PNAME[p]} ist heute ${UMG_TXT()}: Sterne-System gesperrt`);
@@ -3675,9 +3675,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.43";const APP_BUILD=196;
+const APP_VER="V1.44";const APP_BUILD=197;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190,"1.38":191,"1.39":192,"1.40":193,"1.41":194,"1.42":195,"1.43":196};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190,"1.38":191,"1.39":192,"1.40":193,"1.41":194,"1.42":195,"1.43":196,"1.44":197};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -5724,7 +5724,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
-  {v:"2026-12-18a",d:"2026-12-18",t:"🏠 Bis 15 Uhr normal",items:["An Tagen beim anderen Elternteil funktioniert die Kinder-App jetzt bis 15 Uhr ganz normal (Aufgaben, Lernspiele, Belohnungen). Erst danach macht das Sterne-System Pause."]},
+  {v:"2026-12-18a",d:"2026-12-18",t:"🏠 Bis 15 Uhr normal",items:["Freitags funktioniert die Kinder-App an Tagen beim anderen Elternteil bis 15 Uhr ganz normal (Aufgaben, Lernspiele, Belohnungen). Erst danach macht das Sterne-System Pause. An den übrigen Tagen dort ist wie bisher den ganzen Tag Pause."]},
   {v:"2026-12-17k",d:"2026-12-17",t:"🐉 Flammi 2.0",items:["Flammi begleitet jetzt das Kind direkt in seinem Bereich: mit Sprechblase, die zum Tag passt (offene Pflichten, Lernspiele, Lob für guten Ton, Ranzen packen …), und 🔊 Vorlesen.","Flammi kann gestreichelt und einmal am Tag gefüttert werden – sobald eine Aufgabe erledigt ist.","8 Outfits zum Freischalten: Schleife, Winterschal, Cap, Sonnenbrille, Doktorhut, Piratenhut, Krone und Helden-Umhang – für Pflichten, guten Ton, neue Stufen, Schatztruhe und Wochen-Held.","Flammi trägt sein Outfit auch in der Bestanden-Animation."]},
   {v:"2026-12-17j",d:"2026-12-17",t:"📌 Bonus für alle Pflichten",items:["Sind an einem Tag alle Pflicht-Aufgaben erledigt und bestätigt, gibt es 3 ⭐ Bonus.","Das Kind sieht in seinem Bereich, wie viele Pflichten heute schon geschafft sind (z. B. 2/4)."]},
   {v:"2026-12-17i",d:"2026-12-17",t:"⬆️ Stern für jede neue Stufe",items:["Steigt das Kind in einem Lernspiel eine Stufe auf, gibt es 1 ⭐ extra – jede Stufe nur einmal.","Beim Abstieg gibt es keine Sterne."]},
