@@ -83,6 +83,7 @@ html{-webkit-text-size-adjust:100%}:root{padding-top:env(safe-area-inset-top,0px
 #sperrOverlay[hidden]{display:none}.sperrbox{max-width:380px}.sperric{font-size:96px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35))}.sperrbox h2{margin:10px 0;font-size:1.7rem;line-height:1.25;font-weight:900;text-shadow:0 2px 6px rgba(0,0,0,.3)}.sperrbis{font-size:1.3rem;font-weight:800;color:#fff;background:rgba(0,0,0,.2);display:inline-block;padding:4px 14px;border-radius:999px}.sperrgrund{font-size:1.15rem;font-style:italic}
 #sperrOverlay .hint{color:#fff;opacity:.95}#sperrOverlay .btn.ghost{color:#fff;border-color:#fff;background:rgba(255,255,255,.15)}
 body.gesperrt{overflow:hidden}
+.umzugbtn{width:100%;margin-bottom:8px;background:linear-gradient(135deg,#3a7bd5,#7cc4ff);border:0;color:#fff;font-weight:800}.umsteps{margin:8px 0;padding-left:20px;line-height:1.5}
 .tonbox{border:1px solid var(--line);border-radius:14px;padding:10px;margin:6px 0}.tonbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.tonbtns button{flex:1 1 auto;padding:9px 8px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:inherit;font:inherit;font-weight:700}.tonbtns button[aria-pressed="true"]{outline:3px solid var(--accent)}
 .tonwoche{display:inline-flex;gap:4px;margin:4px 0}.tondot{display:inline-flex;flex-direction:column;align-items:center;font-size:18px;line-height:1}.tondot small{font-size:.6rem;opacity:.7}
 .tonkid{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0}.kuehlbtn{min-width:110px;font-size:.95rem;line-height:1.2;border-color:#7cc4ff}
@@ -1247,6 +1248,7 @@ function showSettings(){
   const setInv=l=>{curLink=l;const b=document.getElementById("inv");if(b)b.textContent=l;const wa=document.getElementById("invWa");if(wa)wa.href="https://wa.me/?text="+encodeURIComponent((IS_MAIN_SITE?"Unser Familienplaner: ":"Unser Familienkalender: ")+l)};
   setTimeout(()=>{getInviteToken("lesen").then(t=>{link=inviteLink(c)+"&w="+t;const a=document.querySelector('[data-inv="lesen"]');if(a&&a.getAttribute("aria-pressed")==="true")setInv(link)}).catch(()=>{const b=document.getElementById("inv");if(b&&curLink===link)b.textContent="Link gerade nicht verfügbar · bitte Verbindung prüfen"})},0);
   sheet("Teilen & Einstellungen",`<details class="rw"><summary class="hint" style="cursor:pointer">🔑 Kalender-Nummer anzeigen</summary><p class="hint" style="margin:6px 0 0">Dieses Handy ist mit <b>Kalender ${calNr()}</b> verbunden. Bei allen in der Familie muss hier dieselbe Nummer stehen.</p></details>
+    <button class="btn umzugbtn" id="umzugBtn">📲 Neues Handy verbinden</button>
     <button class="btn premcta" id="premBtn">👑 Premium${PREM.stufe>=10?" · freigeschaltet":` · ${PREM.anzahl} von 10`}</button>
     ${PREM.stufe>=10?`<div class="actions"><button class="btn ghost" id="sWall">📺 Wand-Kalender</button><button class="btn ghost" id="sWrap">🎬 Rückblick</button></div>`:""}
     <h4 class="sub">👪 Familie einladen</h4><p class="hint">Wähle zuerst, was die eingeladene Person darf. Gib die Links nur an die Familie weiter.</p>
@@ -1340,6 +1342,7 @@ function showSettings(){
   const kidLinkUpd=async()=>{try{curLink=writeLink(c,await getWriteToken())+"&k="+document.getElementById("invKid").value}catch(e){toast(e&&e.code==="permission-denied"?"Bitte erst die neuen Firebase-Regeln veröffentlichen":"Gerade keine Verbindung");return false}
     document.getElementById("inv").textContent=curLink;document.getElementById("invWa").href="https://wa.me/?text="+encodeURIComponent("Dein Familienkalender: "+curLink);return true};
   {const ks=document.getElementById("invKid");if(ks)ks.onchange=kidLinkUpd}
+  {const ub=document.getElementById("umzugBtn");if(ub)ub.onclick=()=>umzugSheet()}
   document.querySelectorAll("[data-inv]").forEach(b=>b.onclick=async()=>{
     if(b.dataset.inv==="kind"){if(!persons().length)return;if(!await kidLinkUpd())return;document.querySelectorAll("[data-inv]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));document.getElementById("invKidW").hidden=false;
       document.getElementById("invHint").innerHTML="Für das Handy deines Kindes: Es sieht <b>nur die eigene Spalte</b>, seine Aufgaben und Belohnungen. Abgehakte Aufgaben und eingelöste Belohnungen musst du bestätigen.";return}
@@ -2931,9 +2934,10 @@ function stufeTagMerken(p,sp,stf){try{const k=`fk-stufetage-${sp}-${p}`,L=JSON.p
 function stufeVorgabe(p){const c=(FAMCONF&&FAMCONF.stufeSet)||{};if(c[p])return c[p];
   if(typeof PREM!=="undefined"&&PREM.gruender&&/^john$/i.test(PNAME[p]||""))return {v:-8,ts:"2026-12-17T15:55:00Z"};return null}
 function stufeVorgabeAnwenden(p){const o=stufeVorgabe(p);if(!o)return;const k=`fk-stufeset-${p}`;try{if(localStorage.getItem(k)===o.ts)return;
+  if(taskLogs.some(l=>l.person===p&&/^spiel-/.test(l.aufgabe||"")&&l.stufe!==undefined&&String(l.erstellt||l.datum||"")>=o.ts.slice(0,16))){localStorage.setItem(k,o.ts);return}
   for(const sp of Object.keys(SPIELE)){localStorage.setItem(`fk-stufe-${sp}-${p}`,String(o.v));localStorage.removeItem(`fk-stufetage-${sp}-${p}`);localStorage.removeItem(`fk-klfehl-${sp}-${p}`)}
   localStorage.setItem(k,o.ts)}catch(e){}}
-function spielStufe(p,sp){stufeVorgabeAnwenden(p);try{const raw=localStorage.getItem(`fk-stufe-${sp}-${p}`);let v=raw===null?NaN:+raw;if(isNaN(v)){const o=+localStorage.getItem(`fk-lvl-${sp}-${p}`)||1;v=o>=3?9:o===2?5:1}return Math.min(STUFE_MAX,Math.max(STUFE_MIN,v))}catch(e){return 1}}
+function spielStufe(p,sp){stufeVorgabeAnwenden(p);try{const raw=localStorage.getItem(`fk-stufe-${sp}-${p}`);let v=raw===null?NaN:+raw;if(isNaN(v)){const vh=stufeAusVerlauf(p,sp);if(vh!==null){localStorage.setItem(`fk-stufe-${sp}-${p}`,String(vh));return Math.min(STUFE_MAX,Math.max(STUFE_MIN,vh))}const o=+localStorage.getItem(`fk-lvl-${sp}-${p}`)||1;v=o>=3?9:o===2?5:1}return Math.min(STUFE_MAX,Math.max(STUFE_MIN,v))}catch(e){return 1}}
 function setSpielStufe(p,sp,v){try{localStorage.setItem(`fk-stufe-${sp}-${p}`,String(Math.min(STUFE_MAX,Math.max(STUFE_MIN,v))))}catch(e){}}
 const stufeLvl=v=>v<=4?1:v<=12?2:3,stufeKlasse=v=>v>=11?3:v>=1?2:v>=-2?1:v>=-5?0:-1;
 /* Klassen: Kindergarten = Stufe −8…−6, Vorschule = −5…−3, Klasse 1 = −2…0, Klasse 2 = 1…10, Klasse 3 = 11…20 */
@@ -3599,6 +3603,7 @@ function kidPackSheet(){
 function showKidSettings(){
   sheet("Einstellungen",`<div class="rolebox">🧒 <b>Kinder-Handy für ${esc(PNAME[KID]||"")}</b><br><span class="hint">Du siehst deine eigenen Termine${KIDGEM?" und die gemeinsamen":""}, deine Aufgaben und Belohnungen. Hak ab, was du geschafft hast. ${ELT()} bestätigen es, dann bekommst du die ⭐.</span></div>
     ${nameBox()}
+    <p class="hint">📲 <b>Neues Handy?</b> ${esc(ELT())} können es unter „Teilen & Einstellungen → Neues Handy verbinden“ mit einem Link verbinden. Deine Sterne und Stufen bleiben erhalten.</p>
     ${isStandalone()?"":`<button class="btn" id="installSet">📲 Als App installieren</button>`}
     <h4 class="sub">🎨 Darstellung</h4>
     ${langSelect()}
@@ -3679,9 +3684,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.46";const APP_BUILD=199;
+const APP_VER="V1.47";const APP_BUILD=200;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190,"1.38":191,"1.39":192,"1.40":193,"1.41":194,"1.42":195,"1.43":196,"1.44":197,"1.45":198,"1.46":199};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190,"1.38":191,"1.39":192,"1.40":193,"1.41":194,"1.42":195,"1.43":196,"1.44":197,"1.45":198,"1.46":199,"1.47":200};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -5728,6 +5733,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-19a",d:"2026-12-19",t:"📲 Neues Handy verbinden",items:["Neu ganz oben in „Teilen & Einstellungen“: 📲 Neues Handy verbinden – für dich selbst oder für das Kinder-Handy. Ein Link genügt, alles ist sofort da.","Auf einem neuen Kinder-Handy werden die Stufen der Lernspiele automatisch aus dem Verlauf übernommen."]},
   {v:"2026-12-18c",d:"2026-12-18",t:"💯 2× 10/10 = Stufe hoch",items:["Wer auf einer Stufe zweimal 10 von 10 richtig hat, steigt sofort eine Stufe auf – auch am selben Tag. Die Regel mit 3 Tagen à 9 richtigen gilt weiter."]},
   {v:"2026-12-18b",d:"2026-12-18",t:"🔊 Stufe nur einmal ansagen",items:["Die Klasse und Stufe wird nicht mehr bei jeder Aufgabe angesagt, sondern nur einmal – und dann erst wieder, wenn es eine Stufe hoch oder runter geht."]},
   {v:"2026-12-18a",d:"2026-12-18",t:"🏠 Bis 15 Uhr normal",items:["Freitags funktioniert die Kinder-App an Tagen beim anderen Elternteil bis 15 Uhr ganz normal (Aufgaben, Lernspiele, Belohnungen). Erst danach macht das Sterne-System Pause. An den übrigen Tagen dort ist wie bisher den ganzen Tag Pause."]},
@@ -6330,6 +6336,25 @@ async function shareWrapped(s){
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=f.name;a.click();toast("Bild gespeichert");
 }
 
+/* ================= 📲 Neues Handy verbinden (Umzug) ================= */
+function umzugSheet(wer){const c=getCfg();if(!c||!c.code)return;const kids=persons().filter(([k])=>tasks.some(t=>t.person===k));wer=wer||"ich";
+  sheet("📲 Neues Handy verbinden",`<p class="hint" style="margin-top:0">Für wen ist das neue Handy?</p>
+    <div class="seg" style="--n:${1+kids.length}"><button class="typ" data-uwer="ich" aria-pressed="${wer==="ich"}">🙋 Für mich</button>${kids.map(([k,n])=>`<button class="typ" data-uwer="${k}" aria-pressed="${wer===k}">🧒 ${esc(n)}</button>`).join("")}</div>
+    <div class="linkbox" id="umLink">Link wird erstellt …</div>
+    <div class="actions"><button class="btn" id="umCopy">Link kopieren</button><button class="btn ghost" id="umShare">Teilen …</button></div>
+    <a class="btn ghost" id="umWa" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="#">Per WhatsApp schicken</a>
+    <ol class="umsteps"><li>Schick den Link auf das <b>neue Handy</b> – z. B. per WhatsApp an dich selbst.</li><li>Auf dem neuen Handy den Link antippen. Fertig – alles ist sofort da${wer==="ich"?"":", auch die Stufen in den Lernspielen"}.</li><li>Altes Handy nicht mehr da? In „Teilen & Einstellungen“ bei <b>👥 Mitglieder</b> das alte Gerät entfernen.</li></ol>
+    <p class="hint">🔒 Der Link gilt 2 Tage und nur für eure Familie.${e2eAn()?" Der Schlüssel für die Verschlüsselung kommt automatisch, sobald eines eurer anderen Handys online ist.":""}</p>
+    <button class="btn ghost" id="umX" style="width:100%">Schließen</button>`);
+  document.querySelectorAll("[data-uwer]").forEach(b=>b.onclick=()=>umzugSheet(b.dataset.uwer));
+  document.getElementById("umX").onclick=closeSheet;let link="";
+  (async()=>{try{link=writeLink(c,await getWriteToken())+(wer!=="ich"?"&k="+wer:"");const el=document.getElementById("umLink");if(!el)return;el.textContent=link;
+      const t=(wer==="ich"?"Mein Familienkalender fürs neue Handy: ":`Familienkalender für ${PNAME[wer]||""}: `)+link;document.getElementById("umWa").href="https://wa.me/?text="+encodeURIComponent(t)}
+    catch(e){const el=document.getElementById("umLink");if(el)el.textContent="Link gerade nicht verfügbar · bitte Internet prüfen"}})();
+  document.getElementById("umCopy").onclick=async()=>{if(!link)return;try{await navigator.clipboard.writeText(link);toast("✅ Link kopiert")}catch(e){toast("Kopieren ging nicht")}};
+  document.getElementById("umShare").onclick=async()=>{if(!link)return;try{if(navigator.share)await navigator.share({title:"Familienkalender",text:"Familienkalender fürs neue Handy",url:link});else{await navigator.clipboard.writeText(link);toast("✅ Link kopiert")}}catch(e){}}}
+/* Lernspiel-Stufen auf neuem Handy aus dem Verlauf übernehmen */
+function stufeAusVerlauf(p,sp){const L=taskLogs.filter(l=>l.person===p&&l.aufgabe==="spiel-"+sp&&!l.abgelehnt&&l.stufe!==undefined&&l.stufe!==null).sort((a,b)=>String(b.erstellt||b.datum).localeCompare(String(a.erstellt||a.datum)));return L.length?+L[0].stufe:null}
 /* ================= 🐉 Flammi 2.0: Begleiter für das Kind (Sprechblase, Füttern, Streicheln, Outfits) ================= */
 const OUTFITS=[["schleife","🎀","Schleife","Von Anfang an",()=>true],
   ["schal","🧣","Winterschal","Im Winter",()=>/-(12|01|02)-/.test("-"+today.slice(5,7)+"-")],
