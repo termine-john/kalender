@@ -3684,9 +3684,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.47";const APP_BUILD=200;
+const APP_VER="V1.48";const APP_BUILD=201;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190,"1.38":191,"1.39":192,"1.40":193,"1.41":194,"1.42":195,"1.43":196,"1.44":197,"1.45":198,"1.46":199,"1.47":200};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190,"1.38":191,"1.39":192,"1.40":193,"1.41":194,"1.42":195,"1.43":196,"1.44":197,"1.45":198,"1.46":199,"1.47":200,"1.48":201};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=false;
@@ -6103,6 +6103,7 @@ async function refreshPremium(){
   let gr=false,gs=0,anz=0;
   gr=PREM_FAMS.includes(await sha(c.code));
   try{const d=await FS.doc(`premium/${c.code}`).get();if(d.exists)gs=+d.data().stufe||0}catch(e){}
+  try{const d2=await FS.doc(`premium/nr-${c.code.slice(0,4).toUpperCase()}`).get();if(d2.exists)gs=Math.max(gs,+d2.data().stufe||0)}catch(e){}
   if(FAMCONF.ref){try{const sn=await FS.collection(`refs/${FAMCONF.ref}/neu`).get();const grenze=Date.now()-2*864e5;anz=sn.docs.filter(d=>{const z=d.data().zeit;return z&&z.toMillis&&z.toMillis()<=grenze}).length}catch(e){}}
   const ausAnz=PREM_STUFEN.filter(s=>anz>=s.n).reduce((m,s)=>Math.max(m,s.n),0);
   const alt=PREM.stufe;
@@ -6204,14 +6205,18 @@ async function admPrem(body){
   body.innerHTML=`<p class="hint">Empfehlungen pro Kalender (gezählt werden alle, die Freischaltung zählt erst nach 2 Tagen).</p>
     ${rows.length?rows.map(r=>`<div class="supmsg"><div class="sm-h"><span><b>Kalender ${esc(r.nr)}</b> · Code ${esc(r.ref)}</span><span><b>${r.n}</b> 👪</span></div></div>`).join(""):`<p class="hint">Noch keine Empfehlungen.</p>`}
     <h4 class="sub">🎁 Premium verschenken</h4>
-    <label class="f">Einladungslink oder Code der Familie<input id="pgC" placeholder="https://…#join=…"></label>
+    <label class="f">Kalender-Nummer (4 Zeichen) oder Einladungslink der Familie<input id="pgC" placeholder="z. B. 8QXY oder https://…#join=…"></label><p class="hint" style="margin:0">Die Kalender-Nummer findet die Familie unter Einstellungen → „🔑 Kalender-Nummer anzeigen“.</p>
     <div class="seg" style="--n:3">${[3,5,10].map(n=>`<button class="typ" data-pgs="${n}" aria-pressed="${n===10}">Stufe ${n}</button>`).join("")}</div>
     <button class="btn" id="pgGo">🎁 Verschenken</button>
     <h4 class="sub">Verschenktes Premium</h4>
-    ${ps.docs.length?ps.docs.map(d=>`<div class="supmsg"><div class="sm-h"><span><b>${esc(d.id.slice(0,4).toUpperCase())}</b> · Stufe ${esc(d.data().stufe)}</span><span>${fmtZ(d.data().zeit)}</span></div><div class="rw-btns"><button data-pgdel="${esc(d.id)}">Entziehen</button></div></div>`).join(""):`<p class="hint">Keins.</p>`}`;
+    ${ps.docs.length?ps.docs.map(d=>`<div class="supmsg"><div class="sm-h"><span><b>${esc(d.id.replace(/^nr-/,"").slice(0,4).toUpperCase())}</b> · Stufe ${esc(d.data().stufe)}</span><span>${fmtZ(d.data().zeit)}</span></div><div class="rw-btns"><button data-pgdel="${esc(d.id)}">Entziehen</button></div></div>`).join(""):`<p class="hint">Keins.</p>`}`;
   let st=10;body.querySelectorAll("[data-pgs]").forEach(b=>b.onclick=()=>{st=+b.dataset.pgs;body.querySelectorAll("[data-pgs]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)))});
-  document.getElementById("pgGo").onclick=async()=>{const c=codeFrom($v("pgC"));if(!c){toast("Kein gültiger Link oder Code");return}
-    try{await FS.doc(`premium/${c}`).set({stufe:st,zeit:nowISO()});toast(`🎁 Stufe ${st} verschenkt`);showAdmin("premium")}catch(e){toast("Hat nicht geklappt")}};
+  document.getElementById("pgGo").onclick=async()=>{let roh=$v("pgC");try{roh=decodeURIComponent(roh)}catch(e){}roh=roh.trim();
+    let c=codeFrom(roh.toLowerCase());const nr=roh.replace(/^.*?([A-Za-z2-9]{4})\s*$/,"$1").toUpperCase();
+    if(!c&&/^[A-Z2-9]{4}$/.test(nr)&&roh.length<=16)c="nr-"+nr;
+    if(!c){toast("Bitte den Einladungslink oder die 4-stellige Kalender-Nummer einfügen");return}
+    try{await FS.doc(`premium/${c}`).set({stufe:st,zeit:nowISO()});toast(`🎁 Premium Stufe ${st} verschenkt an ${c.startsWith("nr-")?"Kalender "+nr:"Kalender "+c.slice(0,4).toUpperCase()}`);showAdmin("premium")}
+    catch(e){toast(e&&e.code==="permission-denied"?"Keine Berechtigung – bitte die neuen Firebase-Regeln veröffentlichen":"Hat nicht geklappt – Internet prüfen")}};
   body.querySelectorAll("[data-pgdel]").forEach(b=>b.onclick=async()=>{if(!await askConfirm("Premium wieder entziehen?","Entziehen"))return;try{await FS.doc(`premium/${b.dataset.pgdel}`).delete();showAdmin("premium")}catch(e){toast("Hat nicht geklappt")}});
 }
 
